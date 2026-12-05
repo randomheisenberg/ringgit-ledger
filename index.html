@@ -1,0 +1,3196 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>Ringgit Ledger — Personal Salary &amp; 50/30/20 PWA</title>
+  <meta name="theme-color" content="#1A5E4B" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Ringgit Ledger" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link id="pwa-manifest-link" rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    /* =========================================================================
+       1. Self-Contained Architectural Design System (Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg-app: hsl(42, 26%, 95%);
+      --bg-card: hsl(40, 33%, 99.5%);
+      --bg-subtle: hsl(40, 20%, 92.5%);
+      --bg-hover: hsl(40, 18%, 89%);
+      --bg-input: hsl(40, 24%, 97%);
+      --bg-nav: hsla(40, 30%, 99%, 0.92);
+
+      --ink-1: hsl(192, 32%, 12%);
+      --ink-2: hsl(192, 16%, 35%);
+      --ink-3: hsl(192, 11%, 52%);
+      --ink-on-brand: hsl(42, 33%, 98%);
+
+      --line-soft: hsla(192, 24%, 15%, 0.08);
+      --line-strong: hsla(192, 20%, 15%, 0.16);
+
+      /* Primary Brand — Deep Forest Emerald */
+      --brand: hsl(163, 58%, 24%);
+      --brand-2: hsl(163, 56%, 31%);
+      --brand-soft: hsl(161, 42%, 91.5%);
+      --brand-ink: hsl(164, 64%, 20%);
+
+      /* 50 / 30 / 20 Semantic Palette */
+      --needs: hsl(209, 66%, 39%);
+      --needs-light: hsl(209, 68%, 62%);
+      --needs-soft: hsl(209, 55%, 93%);
+      --needs-ink: hsl(209, 70%, 27%);
+
+      --wants: hsl(27, 78%, 45%);
+      --wants-light: hsl(32, 85%, 61%);
+      --wants-soft: hsl(31, 74%, 93%);
+      --wants-ink: hsl(24, 80%, 30%);
+
+      --savings: hsl(161, 62%, 29%);
+      --savings-light: hsl(159, 54%, 49%);
+      --savings-soft: hsl(160, 46%, 92%);
+      --savings-ink: hsl(163, 66%, 21%);
+
+      --danger: hsl(4, 70%, 46%);
+      --danger-soft: hsl(4, 72%, 94%);
+
+      --shadow-sm: 0 1px 2px hsla(192, 30%, 10%, 0.04);
+      --shadow-card: 0 2px 4px hsla(192, 30%, 10%, 0.03), 0 10px 24px -10px hsla(192, 30%, 10%, 0.08);
+      --shadow-sheet: 0 -8px 36px hsla(192, 35%, 8%, 0.22);
+
+      --r-sm: 10px;
+      --r-md: 14px;
+      --r-lg: 20px;
+      --r-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: hsl(194, 22%, 8.5%);
+      --bg-card: hsl(194, 18%, 12.5%);
+      --bg-subtle: hsl(194, 16%, 17%);
+      --bg-hover: hsl(194, 15%, 21%);
+      --bg-input: hsl(194, 19%, 10.5%);
+      --bg-nav: hsla(194, 20%, 11.5%, 0.93);
+
+      --ink-1: hsl(42, 22%, 95%);
+      --ink-2: hsl(194, 11%, 70%);
+      --ink-3: hsl(194, 9%, 52%);
+      --ink-on-brand: hsl(194, 26%, 9%);
+
+      --line-soft: hsla(42, 20%, 92%, 0.08);
+      --line-strong: hsla(42, 20%, 92%, 0.16);
+
+      --brand: hsl(159, 54%, 48%);
+      --brand-2: hsl(159, 52%, 42%);
+      --brand-soft: hsla(159, 52%, 46%, 0.16);
+      --brand-ink: hsl(159, 60%, 66%);
+
+      --needs: hsl(208, 76%, 60%);
+      --needs-light: hsl(208, 80%, 74%);
+      --needs-soft: hsla(208, 72%, 58%, 0.16);
+      --needs-ink: hsl(208, 82%, 76%);
+
+      --wants: hsl(31, 86%, 57%);
+      --wants-light: hsl(35, 90%, 70%);
+      --wants-soft: hsla(31, 84%, 57%, 0.16);
+      --wants-ink: hsl(33, 90%, 74%);
+
+      --savings: hsl(159, 56%, 46%);
+      --savings-light: hsl(158, 60%, 63%);
+      --savings-soft: hsla(159, 54%, 46%, 0.16);
+      --savings-ink: hsl(159, 64%, 70%);
+
+      --danger: hsl(4, 78%, 62%);
+      --danger-soft: hsla(4, 74%, 58%, 0.16);
+
+      --shadow-sm: 0 1px 2px hsla(0, 0%, 0%, 0.3);
+      --shadow-card: 0 2px 6px hsla(0, 0%, 0%, 0.28), 0 14px 28px -12px hsla(0, 0%, 0%, 0.45);
+      --shadow-sheet: 0 -10px 40px hsla(0, 0%, 0%, 0.65);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--ink-1);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100%;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+      touch-action: manipulation;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    button svg {
+      pointer-events: none;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    /* Shell & Sticky Header */
+    .shell {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 0 16px calc(98px + env(safe-area-inset-bottom, 12px));
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: var(--bg-app);
+      padding: max(12px, env(safe-area-inset-top, 12px)) 0 11px;
+      border-bottom: 1px solid var(--line-soft);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--brand);
+      color: var(--ink-on-brand);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-text-wrap {
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.72rem;
+      color: var(--ink-3);
+      font-weight: 500;
+      margin-top: 2px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--savings);
+      flex-shrink: 0;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .month-pill {
+      display: inline-flex;
+      align-items: center;
+      background: var(--bg-card);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--r-pill);
+      padding: 2px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .month-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-2);
+      transition: background 0.15s ease;
+    }
+
+    .month-btn:active, .month-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-1);
+    }
+
+    .month-label {
+      padding: 0 8px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .theme-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg-card);
+      border: 1px solid var(--line-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-2);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Section Headings */
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .page-head h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+
+    .page-sub {
+      margin: 3px 0 0;
+      font-size: 0.8rem;
+      color: var(--ink-3);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--r-lg);
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-hero {
+      background: linear-gradient(145deg, var(--brand) 0%, var(--brand-2) 100%);
+      color: var(--ink-on-brand);
+      border: none;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .kicker {
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-3);
+    }
+
+    .card-hero .kicker {
+      color: hsla(42, 33%, 98%, 0.78);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 42px;
+      padding: 9px 16px;
+      border-radius: var(--r-md);
+      font-size: 0.86rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active {
+      transform: scale(0.975);
+    }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--ink-on-brand);
+    }
+
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--ink-1);
+      border: 1px solid var(--line-strong);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-2);
+      min-height: 36px;
+      padding: 6px 10px;
+    }
+
+    .btn-danger {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .btn-sm {
+      min-height: 34px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      border-radius: var(--r-sm);
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Display Figures & Stat Grid */
+    .hero-figure {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 1.95rem;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.12;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 14px;
+      margin-top: 14px;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    .card-hero .metrics-grid {
+      border-top-color: hsla(42, 33%, 98%, 0.18);
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-hero .metric-label {
+      color: hsla(42, 33%, 98%, 0.76);
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.9rem;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Allocation Ring + Legend */
+    .ring-layout {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 88px;
+      height: 88px;
+      flex-shrink: 0;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .ring-pct {
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .ring-cap {
+      font-size: 0.64rem;
+      color: var(--ink-3);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    /* Bucket Progress Bars */
+    .bucket-row {
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+
+    .bucket-row:first-child { padding-top: 0; }
+    .bucket-row:last-child { padding-bottom: 0; border-bottom: none; }
+
+    .bucket-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: var(--r-pill);
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+
+    .pill-needs { background: var(--needs-soft); color: var(--needs-ink); }
+    .pill-wants { background: var(--wants-soft); color: var(--wants-ink); }
+    .pill-savings { background: var(--savings-soft); color: var(--savings-ink); }
+
+    .bar-track {
+      width: 100%;
+      height: 9px;
+      border-radius: var(--r-pill);
+      background: var(--bg-subtle);
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-seg {
+      height: 100%;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .bucket-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 0.75rem;
+      color: var(--ink-3);
+      flex-wrap: wrap;
+    }
+
+    /* Horizontal Filter Strip */
+    .filter-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .filter-strip::-webkit-scrollbar { display: none; }
+
+    .filter-chip {
+      padding: 6px 13px;
+      border-radius: var(--r-pill);
+      font-size: 0.77rem;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .filter-chip.active {
+      background: var(--ink-1);
+      color: var(--bg-card);
+    }
+
+    /* Checklist & Transactions Rows */
+    .row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .row-item:last-child { border-bottom: none; padding-bottom: 2px; }
+
+    .row-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .check-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 2px solid var(--line-strong);
+      background: var(--bg-input);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #fff;
+      transition: all 0.15s ease;
+    }
+
+    .check-circle.checked {
+      background: var(--savings);
+      border-color: var(--savings);
+    }
+
+    .row-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .row-name {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .row-name.done {
+      text-decoration: line-through;
+      color: var(--ink-3);
+    }
+
+    .row-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 0.74rem;
+      color: var(--ink-3);
+      margin-top: 3px;
+    }
+
+    .row-end {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-action {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ink-3);
+    }
+    .icon-action:active, .icon-action:hover {
+      background: var(--bg-subtle);
+      color: var(--ink-1);
+    }
+
+    /* Inputs & Forms (16px font prevents iOS Safari auto-zoom!) */
+    .field {
+      margin-bottom: 12px;
+    }
+    .field:last-child { margin-bottom: 0; }
+
+    .label {
+      display: block;
+      font-size: 0.77rem;
+      font-weight: 700;
+      color: var(--ink-2);
+      margin-bottom: 5px;
+    }
+
+    .input, .select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 13px;
+      border-radius: var(--r-sm);
+      border: 1.5px solid var(--line-strong);
+      background: var(--bg-input);
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--brand);
+      background: var(--bg-card);
+    }
+
+    .amount-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: var(--r-md);
+      border: 1.5px solid var(--line-strong);
+      background: var(--bg-input);
+    }
+
+    .amount-box:focus-within {
+      border-color: var(--brand);
+      background: var(--bg-card);
+    }
+
+    .amount-prefix {
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: var(--ink-3);
+    }
+
+    .amount-input {
+      width: 100%;
+      border: none;
+      background: transparent;
+      outline: none;
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 800;
+      min-width: 0;
+    }
+
+    .quick-add-pills {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .quick-step-btn {
+      padding: 5px 10px;
+      border-radius: var(--r-pill);
+      background: var(--bg-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--ink-2);
+    }
+    .quick-step-btn:active { transform: scale(0.95); }
+
+    .seg-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      border-radius: var(--r-sm);
+      border: 1.5px solid var(--line-soft);
+      background: var(--bg-subtle);
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: var(--ink-2);
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.sel-needs { background: var(--needs-soft); border-color: var(--needs); color: var(--needs-ink); }
+    .seg-btn.sel-wants { background: var(--wants-soft); border-color: var(--wants); color: var(--wants-ink); }
+    .seg-btn.sel-savings { background: var(--savings-soft); border-color: var(--savings); color: var(--savings-ink); }
+
+    .chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cat-btn {
+      padding: 7px 11px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--line-strong);
+      background: var(--bg-card);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    .cat-btn.selected {
+      background: var(--brand-soft);
+      border-color: var(--brand);
+      color: var(--brand-ink);
+      font-weight: 700;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 420px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .check-line {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      font-size: 0.83rem;
+      cursor: pointer;
+    }
+    .check-line input {
+      width: 19px;
+      height: 19px;
+      accent-color: var(--brand);
+      flex-shrink: 0;
+    }
+
+    /* Notice Banner */
+    .notice {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+      border-radius: var(--r-md);
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* Bottom Tab Navigation */
+    .tabbar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 40;
+      background: var(--bg-nav);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--line-soft);
+      padding: 6px 12px max(8px, env(safe-area-inset-bottom, 8px));
+    }
+
+    .tabbar-inner {
+      max-width: 536px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .tab-item {
+      min-height: 50px;
+      border-radius: var(--r-md);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--ink-3);
+      font-size: 0.71rem;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+
+    .tab-item.active {
+      background: var(--brand-soft);
+      color: var(--brand-ink);
+    }
+
+    /* Modal Sheet Overlay */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(10, 18, 20, 0.56);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      animation: fadeIn 0.15s ease;
+    }
+
+    .sheet {
+      width: 100%;
+      max-width: 500px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-card);
+      border-radius: 22px 22px 0 0;
+      padding: 20px 18px max(22px, env(safe-area-inset-bottom, 20px));
+      box-shadow: var(--shadow-sheet);
+      animation: sheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @media (min-width: 580px) {
+      .overlay { align-items: center; padding: 18px; }
+      .sheet { border-radius: 20px; padding: 22px; }
+    }
+
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .sheet-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line-soft);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(78px + env(safe-area-inset-bottom, 10px));
+      transform: translateX(-50%);
+      z-index: 120;
+      background: var(--ink-1);
+      color: var(--bg-card);
+      padding: 10px 18px;
+      border-radius: var(--r-pill);
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      animation: fadeIn 0.16s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes sheetUp {
+      from { transform: translateY(28px); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    /* =========================================================================
+       2. Offline Storage Engine (IndexedDB -> localStorage -> Session Memory)
+       ========================================================================= */
+    const DB_NAME = 'ringgit_ledger_v2_db';
+    const LS_KEY = 'ringgit_ledger_v2_state';
+
+    function uid(prefix) {
+      return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function buildSampleMonth(monthKey, vaults) {
+      const now = new Date();
+      const curYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const d1 = monthKey === curYm ? monthKey + '-' + String(Math.max(1, now.getDate() - 1)).padStart(2, '0') : monthKey + '-02';
+      const d2 = monthKey === curYm ? monthKey + '-' + String(now.getDate()).padStart(2, '0') : monthKey + '-03';
+
+      const vEmerg = vaults[0] ? vaults[0].id : '';
+      const vAsb = vaults[1] ? vaults[1].id : '';
+      const vCar = vaults[2] ? vaults[2].id : '';
+
+      return {
+        month: {
+          monthKey,
+          nettSalary: 4800,
+          extraIncome: 0,
+          ratios: { needs: 50, wants: 30, savings: 20 },
+          createdAt: now.toISOString(),
+        },
+        commitments: [
+          { id: uid('cmt'), monthKey, name: 'House / Room Rent', amount: 750, bucket: 'needs', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Car Loan Instalment', amount: 580, bucket: 'needs', dueDay: 5, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Parents Allowance', amount: 350, bucket: 'needs', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Medical & Life Takaful', amount: 180, bucket: 'needs', dueDay: 10, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Mobile & Home Fibre', amount: 129, bucket: 'needs', dueDay: 15, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Gym & Streaming', amount: 115, bucket: 'wants', dueDay: 12, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Emergency Fund Auto-Save', amount: 500, bucket: 'savings', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: vEmerg, vaultLedgerId: 'seed_1', createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'ASB Monthly Transfer', amount: 360, bucket: 'savings', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vAsb, vaultLedgerId: 'seed_2', createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Road Tax & Service Fund', amount: 100, bucket: 'savings', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vCar, vaultLedgerId: 'seed_3', createdAt: now.toISOString() },
+        ],
+        transactions: [
+          { id: uid('txn'), monthKey, date: d1, amount: 85.00, category: 'Petrol & Toll', bucket: 'needs', note: 'RON95 + Touch n Go reload', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), monthKey, date: d1, amount: 112.40, category: 'Groceries', bucket: 'needs', note: 'Weekly groceries', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), monthKey, date: d2, amount: 16.50, category: 'Workday Meals', bucket: 'needs', note: 'Lunch & teh o ais', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), monthKey, date: d2, amount: 34.90, category: 'Dining & Cafe', bucket: 'wants', note: 'Evening coffee & pastry', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+        ],
+      };
+    }
+
+    function createDefaultStore(withDemo = true) {
+      const now = new Date();
+      const curYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const vaults = [
+        { id: 'vault_emergency', name: 'Emergency Fund (6 Months)', targetAmount: 18000, currentBalance: withDemo ? 4700 : 0, createdAt: now.toISOString() },
+        { id: 'vault_investments', name: 'ASB / Investments', targetAmount: 15000, currentBalance: withDemo ? 6860 : 0, createdAt: now.toISOString() },
+        { id: 'vault_car', name: 'Road Tax, Insurance & Service', targetAmount: 2400, currentBalance: withDemo ? 900 : 0, createdAt: now.toISOString() },
+      ];
+
+      const base = {
+        isDemoSeeded: withDemo,
+        settings: {
+          currency: 'RM',
+          ratios: { needs: 50, wants: 30, savings: 20 },
+          theme: 'light',
+          autoCopyCommitments: true,
+        },
+        months: {},
+        commitments: [],
+        transactions: [],
+        vaults,
+        vaultLedger: withDemo
+          ? [
+              { id: 'seed_1', vaultId: 'vault_emergency', amount: 500 },
+              { id: 'seed_2', vaultId: 'vault_investments', amount: 360 },
+              { id: 'seed_3', vaultId: 'vault_car', amount: 100 },
+            ]
+          : [],
+      };
+
+      if (withDemo) {
+        const seeded = buildSampleMonth(curYm, vaults);
+        base.months[curYm] = seeded.month;
+        base.commitments = seeded.commitments;
+        base.transactions = seeded.transactions;
+      }
+      return base;
+    }
+
+    const dbAdapter = (() => {
+      let mem = null;
+      let mode = 'IndexedDB + LocalStorage';
+      let persistedGrant = false;
+      let lastSavedIso = null;
+
+      function getIdb() {
+        return new Promise((resolve, reject) => {
+          if (typeof indexedDB === 'undefined') return reject(new Error('No IDB'));
+          try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('state')) db.createObjectStore('state');
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      async function requestPersist() {
+        if (navigator.storage && navigator.storage.persist) {
+          try {
+            const has = await navigator.storage.persisted();
+            persistedGrant = has || (await navigator.storage.persist());
+          } catch (_) {
+            persistedGrant = false;
+          }
+        }
+      }
+
+      async function load() {
+        if (mem) return mem;
+        await requestPersist();
+
+        let idbData = null;
+        let lsData = null;
+        let idbOk = false;
+        let lsOk = false;
+
+        try {
+          const db = await getIdb();
+          idbData = await new Promise((res, rej) => {
+            const tx = db.transaction('state', 'readonly');
+            const r = tx.objectStore('state').get('root');
+            r.onsuccess = () => res(r.result);
+            r.onerror = () => rej(r.error);
+          });
+          idbOk = true;
+        } catch (_) {}
+
+        try {
+          const raw = window.localStorage.getItem(LS_KEY);
+          if (raw) lsData = JSON.parse(raw);
+          lsOk = true;
+        } catch (_) {}
+
+        if (idbOk && lsOk) mode = 'IndexedDB + LocalStorage';
+        else if (idbOk) mode = 'IndexedDB';
+        else if (lsOk) mode = 'LocalStorage';
+        else mode = 'Session Memory';
+
+        // Choose the most recently updated valid user store across both engines
+        const candidates = [idbData, lsData].filter((d) => d && typeof d === 'object' && d.months);
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+          const chosen = candidates[0];
+          // If it was only auto-seeded demo data with no user saves yet, start clean at RM 0 for personal use
+          if (chosen.isDemoSeeded && !chosen.userSavedOnce) {
+            mem = createDefaultStore(false);
+            await save(mem, false);
+            return mem;
+          }
+          mem = chosen;
+          lastSavedIso = chosen.updatedAt || null;
+          return mem;
+        }
+
+        mem = createDefaultStore(false);
+        await save(mem, false);
+        return mem;
+      }
+
+      async function save(next, markUserSave = true) {
+        const nowIso = new Date().toISOString();
+        next.updatedAt = nowIso;
+        if (markUserSave) {
+          next.userSavedOnce = true;
+          lastSavedIso = nowIso;
+        }
+        mem = next;
+
+        let idbWorked = false;
+        let lsWorked = false;
+
+        try {
+          const db = await getIdb();
+          await new Promise((res, rej) => {
+            const tx = db.transaction('state', 'readwrite');
+            tx.objectStore('state').put(next, 'root');
+            tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error);
+          });
+          idbWorked = true;
+        } catch (_) {}
+
+        try {
+          window.localStorage.setItem(LS_KEY, JSON.stringify(next));
+          lsWorked = true;
+        } catch (_) {}
+
+        if (idbWorked && lsWorked) mode = 'IndexedDB + LocalStorage';
+        else if (idbWorked) mode = 'IndexedDB';
+        else if (lsWorked) mode = 'LocalStorage';
+        else mode = 'Session Memory';
+      }
+
+      return {
+        load,
+        save,
+        getMode: () => mode,
+        isPersisted: () => persistedGrant,
+        getLastSaved: () => lastSavedIso,
+      };
+    })();
+
+    /* =========================================================================
+       3. Categories & Financial Calculation Engine
+       ========================================================================= */
+    const CATEGORIES = {
+      needs: ['Petrol & Toll', 'Groceries', 'Workday Meals', 'Utilities & Bills', 'Transport & Parking', 'Medical & Pharmacy', 'Home Essentials'],
+      wants: ['Dining & Cafe', 'Shopping', 'Movies & Leisure', 'Hobbies & Sports', 'Travel & Staycation', 'Subscriptions', 'Gifts & Treats'],
+      savings: ['Extra Savings Transfer', 'ASB / Investment Top-Up', 'Sinking Fund Deposit', 'Month-End Surplus Sweep'],
+    };
+
+    const CMT_PRESETS = {
+      needs: ['House / Room Rent', 'Car Loan Instalment', 'Parents Allowance', 'Medical & Life Takaful', 'Mobile & Home Fibre', 'PTPTN / Study Loan', 'Electricity & Water'],
+      wants: ['Gym Membership', 'Streaming Subscriptions', 'Cloud / App Plan'],
+      savings: ['Emergency Fund Auto-Save', 'ASB Monthly Transfer', 'ETF / Investment Plan', 'Road Tax & Service Fund'],
+    };
+
+    function currentYm(now = new Date()) {
+      return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    }
+
+    function shiftYm(ym, delta) {
+      const [y, m] = ym.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0');
+    }
+
+    function ymLabel(ym, short = false) {
+      const [y, m] = ym.split('-').map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString('en-MY', {
+        month: short ? 'short' : 'long',
+        year: 'numeric',
+      });
+    }
+
+    function calendarInfo(ym, now = new Date()) {
+      const [y, m] = ym.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const cur = currentYm(now);
+      if (ym === cur) {
+        const d = now.getDate();
+        return {
+          daysInMonth,
+          remainingDays: Math.max(1, daysInMonth - d + 1),
+          status: 'current',
+          defaultDate: ym + '-' + String(d).padStart(2, '0'),
+        };
+      }
+      if (ym < cur) {
+        return { daysInMonth, remainingDays: 0, status: 'past', defaultDate: ym + '-' + String(daysInMonth).padStart(2, '0') };
+      }
+      return { daysInMonth, remainingDays: daysInMonth, status: 'future', defaultDate: ym + '-01' };
+    }
+
+    function money(val, cur = 'RM') {
+      const n = Number(val) || 0;
+      const str = Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return n < 0 ? '-' + cur + ' ' + str : cur + ' ' + str;
+    }
+
+    function esc(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function bName(b) {
+      return b === 'needs' ? 'Needs' : b === 'wants' ? 'Wants' : 'Savings';
+    }
+
+    function ord(n) {
+      const d = Number(n) || 1;
+      const m10 = d % 10, m100 = d % 100;
+      if (m10 === 1 && m100 !== 11) return d + 'st';
+      if (m10 === 2 && m100 !== 12) return d + 'nd';
+      if (m10 === 3 && m100 !== 13) return d + 'rd';
+      return d + 'th';
+    }
+
+    function prettyDate(dateStr, now = new Date()) {
+      const tStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const lbl = new Date(y, m - 1, d).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
+      return dateStr === tStr ? 'Today · ' + lbl : lbl;
+    }
+
+    function calculateSummary(store, ym, now = new Date()) {
+      const settings = store.settings;
+      const currency = settings.currency || 'RM';
+      const month = store.months[ym] || { monthKey: ym, nettSalary: 0, extraIncome: 0, ratios: { ...settings.ratios } };
+
+      const nettSalary = Math.max(0, Number(month.nettSalary) || 0);
+      const extraIncome = Math.max(0, Number(month.extraIncome) || 0);
+      const totalIncome = Number((nettSalary + extraIncome).toFixed(2));
+      const ratios = month.ratios || settings.ratios;
+      const cal = calendarInfo(ym, now);
+      const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+
+      const commitments = store.commitments
+        .filter((c) => c.monthKey === ym)
+        .sort((a, b) => (a.dueDay || 1) - (b.dueDay || 1) || a.name.localeCompare(b.name));
+
+      const transactions = store.transactions
+        .filter((t) => t.monthKey === ym)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+
+      const buckets = {};
+      for (const k of ['needs', 'wants', 'savings']) {
+        const ratio = Number(ratios[k]) || 0;
+        const target = Number(((totalIncome * ratio) / 100).toFixed(2));
+        const cmts = commitments.filter((c) => c.bucket === k);
+        const txns = transactions.filter((t) => t.bucket === k);
+
+        const fixedTotal = Number(cmts.reduce((s, c) => s + (Number(c.amount) || 0), 0).toFixed(2));
+        const fixedPaid = Number(cmts.filter((c) => c.isPaid).reduce((s, c) => s + (Number(c.amount) || 0), 0).toFixed(2));
+        const varTotal = Number(txns.reduce((s, t) => s + (Number(t.amount) || 0), 0).toFixed(2));
+        const used = Number((fixedTotal + varTotal).toFixed(2));
+        const rem = Number((target - used).toFixed(2));
+
+        const fixedPct = target > 0 ? Math.min(100, (fixedTotal / target) * 100) : 0;
+        const varPct = target > 0 ? Math.max(0, Math.min(100 - fixedPct, (varTotal / target) * 100)) : 0;
+        const incomePct = totalIncome > 0 ? (used / totalIncome) * 100 : 0;
+
+        buckets[k] = {
+          key: k,
+          ratio,
+          target,
+          fixedTotal,
+          fixedPaid,
+          varTotal,
+          used,
+          rem,
+          fixedPct,
+          varPct,
+          incomePct,
+          isOver: k !== 'savings' && used > target + 0.009,
+        };
+      }
+
+      const totalCommitments = Number((buckets.needs.fixedTotal + buckets.wants.fixedTotal + buckets.savings.fixedTotal).toFixed(2));
+      const paidCommitmentsAmount = Number((buckets.needs.fixedPaid + buckets.wants.fixedPaid + buckets.savings.fixedPaid).toFixed(2));
+      const unpaidCommitmentsAmount = Number((totalCommitments - paidCommitmentsAmount).toFixed(2));
+      const paidCount = commitments.filter((c) => c.isPaid).length;
+
+      const totalVar = Number((buckets.needs.varTotal + buckets.wants.varTotal + buckets.savings.varTotal).toFixed(2));
+      const dayPool = Number((totalIncome - totalCommitments).toFixed(2));
+      const cashLeft = Number((totalIncome - totalCommitments - totalVar).toFixed(2));
+
+      const wantsLeft = Math.max(0, Math.min(buckets.wants.rem, Math.max(0, cashLeft)));
+      const needsLeft = Math.max(0, Math.min(buckets.needs.rem, Math.max(0, cashLeft)));
+      const safePerDay = cal.remainingDays > 0 ? Number((wantsLeft / cal.remainingDays).toFixed(2)) : 0;
+
+      const spentToday = Number(
+        transactions
+          .filter((t) => t.date === todayStr && t.bucket !== 'savings')
+          .reduce((s, t) => s + (Number(t.amount) || 0), 0)
+          .toFixed(2)
+      );
+
+      const catMap = new Map();
+      for (const t of transactions) {
+        if (t.isSweep) continue;
+        const key = t.bucket + '::' + t.category;
+        const item = catMap.get(key) || { category: t.category, bucket: t.bucket, amount: 0, count: 0 };
+        item.amount = Number((item.amount + (Number(t.amount) || 0)).toFixed(2));
+        item.count += 1;
+        catMap.set(key, item);
+      }
+
+      const allocatedPct = totalIncome > 0 ? Math.min(100, ((totalCommitments + totalVar) / totalIncome) * 100) : 0;
+      const savingsRate = totalIncome > 0 ? (buckets.savings.used / totalIncome) * 100 : 0;
+
+      return {
+        currency,
+        monthKey: ym,
+        nettSalary,
+        extraIncome,
+        totalIncome,
+        ratios,
+        cal,
+        commitments,
+        transactions,
+        buckets,
+        totalCommitments,
+        paidCommitmentsAmount,
+        unpaidCommitmentsAmount,
+        paidCount,
+        totalVar,
+        dayPool,
+        cashLeft,
+        wantsLeft,
+        needsLeft,
+        safePerDay,
+        spentToday,
+        allocatedPct,
+        savingsRate,
+        topCategories: Array.from(catMap.values()).sort((a, b) => b.amount - a.amount),
+      };
+    }
+
+    /* =========================================================================
+       4. State Mutations & Month Rollover
+       ========================================================================= */
+    async function ensureMonthReady(store, ym) {
+      if (store.months[ym]) return { copied: 0, from: null };
+      const keys = Object.keys(store.months).sort();
+      const prior = keys.filter((k) => k < ym);
+      const srcKey = prior.length > 0 ? prior[prior.length - 1] : keys.length > 0 ? keys[keys.length - 1] : null;
+      const src = srcKey ? store.months[srcKey] : null;
+      const now = new Date().toISOString();
+
+      store.months[ym] = {
+        monthKey: ym,
+        nettSalary: src ? Number(src.nettSalary || 0) : 0,
+        extraIncome: 0,
+        ratios: src?.ratios ? { ...src.ratios } : { ...store.settings.ratios },
+        createdAt: now,
+      };
+
+      let copied = 0;
+      if (srcKey && store.settings.autoCopyCommitments !== false) {
+        const recurring = store.commitments.filter((c) => c.monthKey === srcKey && c.isRecurring !== false);
+        for (const c of recurring) {
+          store.commitments.push({
+            id: uid('cmt'),
+            monthKey: ym,
+            name: c.name,
+            amount: Number(c.amount),
+            bucket: c.bucket,
+            dueDay: c.dueDay || 1,
+            isPaid: false,
+            isRecurring: true,
+            linkedVaultId: c.linkedVaultId || '',
+            vaultLedgerId: null,
+            createdAt: now,
+          });
+          copied++;
+        }
+      }
+      await dbAdapter.save(store);
+      return { copied, from: copied > 0 ? srcKey : null };
+    }
+
+    function undoLedger(store, ledgerId) {
+      if (!ledgerId) return;
+      const i = store.vaultLedger.findIndex((x) => x.id === ledgerId);
+      if (i === -1) return;
+      const entry = store.vaultLedger[i];
+      const v = store.vaults.find((x) => x.id === entry.vaultId);
+      if (v) v.currentBalance = Math.max(0, Number((v.currentBalance - entry.amount).toFixed(2)));
+      store.vaultLedger.splice(i, 1);
+    }
+
+    function addLedger(store, vaultId, amount) {
+      const v = store.vaults.find((x) => x.id === vaultId);
+      if (!v || !amount) return null;
+      const id = uid('vlg');
+      v.currentBalance = Math.max(0, Number((Number(v.currentBalance || 0) + amount).toFixed(2)));
+      store.vaultLedger.push({ id, vaultId, amount });
+      return id;
+    }
+
+    async function saveCommitmentItem(store, data) {
+      const idx = data.id ? store.commitments.findIndex((c) => c.id === data.id) : -1;
+      const prev = idx >= 0 ? store.commitments[idx] : null;
+      if (prev?.vaultLedgerId) undoLedger(store, prev.vaultLedgerId);
+
+      const rec = {
+        id: prev?.id || uid('cmt'),
+        monthKey: data.monthKey,
+        name: data.name.trim(),
+        amount: Number(data.amount) || 0,
+        bucket: data.bucket || 'needs',
+        dueDay: Math.min(31, Math.max(1, Number(data.dueDay) || 1)),
+        isPaid: Boolean(data.isPaid),
+        isRecurring: data.isRecurring !== false,
+        linkedVaultId: data.bucket === 'savings' && data.linkedVaultId ? data.linkedVaultId : '',
+        vaultLedgerId: null,
+        createdAt: prev?.createdAt || new Date().toISOString(),
+      };
+
+      if (rec.isPaid && rec.linkedVaultId && rec.amount > 0) {
+        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount);
+      }
+
+      if (idx >= 0) store.commitments[idx] = rec;
+      else store.commitments.push(rec);
+      await dbAdapter.save(store);
+      return rec;
+    }
+
+    async function deleteCommitmentItem(store, id) {
+      const idx = store.commitments.findIndex((c) => c.id === id);
+      if (idx === -1) return;
+      if (store.commitments[idx].vaultLedgerId) undoLedger(store, store.commitments[idx].vaultLedgerId);
+      store.commitments.splice(idx, 1);
+      await dbAdapter.save(store);
+    }
+
+    async function saveTxnItem(store, data) {
+      const dateStr = data.date || new Date().toISOString().slice(0, 10);
+      const ym = dateStr.slice(0, 7);
+      await ensureMonthReady(store, ym);
+
+      const rec = {
+        id: uid('txn'),
+        monthKey: ym,
+        date: dateStr,
+        amount: Number(data.amount) || 0,
+        category: data.category || 'Other',
+        bucket: data.bucket || 'wants',
+        note: (data.note || '').trim(),
+        linkedVaultId: data.bucket === 'savings' && data.linkedVaultId ? data.linkedVaultId : '',
+        vaultLedgerId: null,
+        isSweep: Boolean(data.isSweep),
+        createdAt: new Date().toISOString(),
+      };
+
+      if (rec.linkedVaultId && rec.amount > 0) {
+        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount);
+      }
+      store.transactions.push(rec);
+      await dbAdapter.save(store);
+      return rec;
+    }
+
+    async function deleteTxnItem(store, id) {
+      const idx = store.transactions.findIndex((t) => t.id === id);
+      if (idx === -1) return;
+      if (store.transactions[idx].vaultLedgerId) undoLedger(store, store.transactions[idx].vaultLedgerId);
+      store.transactions.splice(idx, 1);
+      await dbAdapter.save(store);
+    }
+
+    /* =========================================================================
+       5. Interactive UI Views
+       ========================================================================= */
+    const app = {
+      store: null,
+      tab: 'plan',
+      ym: currentYm(),
+      cmtFilter: 'all',
+      txnFilter: 'all',
+      banner: '',
+      spend: {
+        amount: '',
+        bucket: 'needs',
+        category: CATEGORIES.needs[0],
+        date: calendarInfo(currentYm()).defaultDate,
+        note: '',
+        linkedVaultId: '',
+      },
+      modal: null,
+      toast: '',
+      toastTimer: null,
+    };
+
+    function showToast(msg) {
+      app.toast = msg;
+      if (app.toastTimer) clearTimeout(app.toastTimer);
+      render();
+      app.toastTimer = setTimeout(() => {
+        app.toast = '';
+        render();
+      }, 2600);
+    }
+
+    function renderAllocationRing(s) {
+      const r = 34;
+      const circ = 2 * Math.PI * r;
+      const total = Math.max(s.totalIncome, s.buckets.needs.used + s.buckets.wants.used + s.buckets.savings.used, 1);
+
+      const pNeeds = Math.min(1, s.buckets.needs.used / total);
+      const pWants = Math.min(1 - pNeeds, s.buckets.wants.used / total);
+      const pSav = Math.min(1 - pNeeds - pWants, s.buckets.savings.used / total);
+
+      const lenN = pNeeds * circ;
+      const lenW = pWants * circ;
+      const lenS = pSav * circ;
+
+      return `
+        <div class="ring-layout">
+          <div class="ring-wrap">
+            <svg width="88" height="88" viewBox="0 0 88 88" style="transform: rotate(-90deg);">
+              <circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--bg-subtle)" stroke-width="10" />
+              ${lenN > 0 ? `<circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--needs)" stroke-width="10" stroke-dasharray="${lenN} ${circ}" stroke-dashoffset="0" />` : ''}
+              ${lenW > 0 ? `<circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--wants)" stroke-width="10" stroke-dasharray="${lenW} ${circ}" stroke-dashoffset="${-lenN}" />` : ''}
+              ${lenS > 0 ? `<circle cx="44" cy="44" r="${r}" fill="none" stroke="var(--savings)" stroke-width="10" stroke-dasharray="${lenS} ${circ}" stroke-dashoffset="${-(lenN + lenW)}" />` : ''}
+            </svg>
+            <div class="ring-center">
+              <span class="ring-pct">${s.allocatedPct.toFixed(0)}%</span>
+              <span class="ring-cap">Used</span>
+            </div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:0.86rem;font-weight:700;margin-bottom:4px;">
+              Cash Left: <span class="mono" style="color:${s.cashLeft < 0 ? 'var(--danger)' : 'var(--savings-ink)'}">${esc(money(s.cashLeft, s.currency))}</span>
+            </div>
+            <div style="font-size:0.76rem;color:var(--ink-3);line-height:1.45;">
+              Solid bar shows fixed monthly commitments; lighter bar shows daily variable spend.
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBuckets(s) {
+      const rows = [
+        { k: 'needs', label: 'Needs', pill: 'pill-needs', c1: 'var(--needs)', c2: 'var(--needs-light)' },
+        { k: 'wants', label: 'Wants', pill: 'pill-wants', c1: 'var(--wants)', c2: 'var(--wants-light)' },
+        { k: 'savings', label: 'Savings', pill: 'pill-savings', c1: 'var(--savings)', c2: 'var(--savings-light)' },
+      ];
+
+      return rows
+        .map((r) => {
+          const b = s.buckets[r.k];
+          let rightNote = '';
+          if (r.k === 'savings') {
+            if (b.target <= 0) rightNote = `<span>Set salary for ${b.ratio}% goal</span>`;
+            else if (b.rem <= 0.009) rightNote = `<span style="color:var(--savings-ink);font-weight:700;">Goal achieved (${b.incomePct.toFixed(0)}%)</span>`;
+            else rightNote = `<span><strong class="mono">${esc(money(b.rem, s.currency))}</strong> to hit ${b.ratio}%</span>`;
+          } else if (b.isOver) {
+            rightNote = `<span style="color:var(--danger);font-weight:700;">Over by ${esc(money(Math.abs(b.rem), s.currency))}</span>`;
+          } else {
+            rightNote = `<span><strong class="mono" style="color:var(--ink-1);">${esc(money(Math.max(0, b.rem), s.currency))}</strong> left</span>`;
+          }
+
+          return `
+            <div class="bucket-row">
+              <div class="bucket-head">
+                <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                  <span class="pill ${r.pill}">${r.label} ${b.ratio}%</span>
+                  <span class="mono" style="font-size:0.82rem;font-weight:700;">
+                    ${esc(money(b.used, s.currency))}
+                    <span style="color:var(--ink-3);font-weight:500;">/ ${esc(money(b.target, s.currency))}</span>
+                  </span>
+                </div>
+                <span class="mono" style="font-size:0.74rem;color:var(--ink-3);">${b.incomePct.toFixed(0)}%</span>
+              </div>
+              <div class="bar-track">
+                ${
+                  b.isOver
+                    ? `<div class="bar-seg" style="width:100%;background:var(--danger);"></div>`
+                    : `
+                      <div class="bar-seg" style="width:${b.fixedPct.toFixed(1)}%;background:${r.c1};"></div>
+                      <div class="bar-seg" style="width:${b.varPct.toFixed(1)}%;background:${r.c2};"></div>
+                    `
+                }
+              </div>
+              <div class="bucket-foot">
+                <span>Fixed <span class="mono">${esc(money(b.fixedTotal, s.currency))}</span> · Daily <span class="mono">${esc(money(b.varTotal, s.currency))}</span></span>
+                ${rightNote}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderPlanView(s) {
+      const vaultNames = new Map(app.store.vaults.map((v) => [v.id, v.name]));
+      const filtered = s.commitments.filter((c) => {
+        if (app.cmtFilter === 'unpaid') return !c.isPaid;
+        if (['needs', 'wants', 'savings'].includes(app.cmtFilter)) return c.bucket === app.cmtFilter;
+        return true;
+      });
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1>Payday &amp; Commitments</h1>
+            <p class="page-sub">${esc(ymLabel(s.monthKey))} · ${s.cal.daysInMonth} days</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="open-income">
+            ${s.totalIncome > 0 ? 'Edit Salary' : 'Set Salary'}
+          </button>
+        </div>
+
+        ${
+          s.totalIncome === 0 && s.commitments.length === 0
+            ? `
+              <div class="notice" style="flex-wrap:wrap;">
+                <span>Enter your monthly nett salary to begin—all entries save locally on your device.</span>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="btn btn-primary btn-sm" data-action="open-income">Set Salary</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="load-demo">Try Sample</button>
+                </div>
+              </div>
+            `
+            : app.store.isDemoSeeded
+              ? `
+                <div class="notice">
+                  <span>Viewing sample RM 4,800 setup — start fresh anytime.</span>
+                  <button type="button" class="btn btn-secondary btn-sm" data-action="start-fresh">Start Fresh</button>
+                </div>
+              `
+              : ''
+        }
+
+        ${
+          app.banner
+            ? `
+              <div class="notice">
+                <span>${esc(app.banner)}</span>
+                <button type="button" class="btn btn-ghost btn-sm" data-action="dismiss-banner">OK</button>
+              </div>
+            `
+            : ''
+        }
+
+        <!-- Hero Salary Card -->
+        <div class="card card-hero">
+          <div class="card-head" style="margin-bottom:6px;">
+            <span class="kicker">Monthly Nett Salary</span>
+            ${s.extraIncome > 0 ? `<span class="mono" style="font-size:0.76rem;opacity:0.9;">+${esc(money(s.extraIncome, s.currency))} extra</span>` : ''}
+          </div>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div class="hero-figure">${esc(money(s.totalIncome, s.currency))}</div>
+            <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;" data-action="open-income">
+              Update Pay
+            </button>
+          </div>
+
+          <div class="metrics-grid">
+            <div>
+              <div class="metric-label">Commitments</div>
+              <div class="metric-value">${esc(money(s.totalCommitments, s.currency))}</div>
+            </div>
+            <div>
+              <div class="metric-label">Day-to-Day Pool</div>
+              <div class="metric-value">${esc(money(s.dayPool, s.currency))}</div>
+            </div>
+            <div>
+              <div class="metric-label">Unpaid Bills</div>
+              <div class="metric-value">${esc(money(s.unpaidCommitmentsAmount, s.currency))}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 50 / 30 / 20 Visual Allocation -->
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">${s.ratios.needs} / ${s.ratios.wants} / ${s.ratios.savings} Budget Guardrails</h2>
+            <button type="button" class="btn btn-ghost btn-sm" data-action="go-ratios" style="color:var(--brand);font-weight:700;">Adjust %</button>
+          </div>
+          ${renderAllocationRing(s)}
+          ${renderBuckets(s)}
+        </div>
+
+        <!-- Commitments Checklist -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Monthly Commitments</h2>
+              <div style="font-size:0.76rem;color:var(--ink-3);margin-top:2px;">
+                ${s.paidCount} of ${s.commitments.length} paid · <span class="mono">${esc(money(s.paidCommitmentsAmount, s.currency))}</span> settled
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-action="open-add-cmt">+ Add</button>
+          </div>
+
+          <div class="filter-strip">
+            ${[
+              { id: 'all', lbl: `All (${s.commitments.length})` },
+              { id: 'unpaid', lbl: `Unpaid (${s.commitments.filter((c) => !c.isPaid).length})` },
+              { id: 'needs', lbl: 'Needs' },
+              { id: 'wants', lbl: 'Wants' },
+              { id: 'savings', lbl: 'Savings' },
+            ]
+              .map(
+                (f) => `
+                  <button type="button" class="filter-chip ${app.cmtFilter === f.id ? 'active' : ''}" data-cmt-filter="${f.id}">
+                    ${esc(f.label || f.lbl)}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          ${
+            filtered.length === 0
+              ? `<div style="text-align:center;padding:22px 10px;color:var(--ink-3);font-size:0.84rem;">No commitments in this view yet. Tap <strong>+ Add</strong> to allocate your salary.</div>`
+              : filtered
+                  .map((c) => {
+                    const vName = c.linkedVaultId ? vaultNames.get(c.linkedVaultId) : '';
+                    return `
+                      <div class="row-item">
+                        <div class="row-main">
+                          <button type="button" class="check-circle ${c.isPaid ? 'checked' : ''}" data-toggle-cmt="${esc(c.id)}" aria-label="Toggle paid">
+                            ${c.isPaid ? `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 10.5 8 14.5 16 6"/></svg>` : ''}
+                          </button>
+                          <div class="row-text" data-edit-cmt="${esc(c.id)}" style="cursor:pointer;">
+                            <p class="row-name ${c.isPaid ? 'done' : ''}">${esc(c.name)}</p>
+                            <div class="row-meta">
+                              <span class="pill pill-${esc(c.bucket)}">${bName(c.bucket)}</span>
+                              <span>Due ${ord(c.dueDay)}</span>
+                              ${c.isRecurring ? '<span>· Monthly</span>' : ''}
+                              ${vName ? `<span>· → ${esc(vName)}</span>` : ''}
+                            </div>
+                          </div>
+                        </div>
+                        <div class="row-end">
+                          <span class="mono" style="font-weight:700;font-size:0.9rem;">${esc(money(c.amount, s.currency))}</span>
+                          <button type="button" class="icon-action" data-edit-cmt="${esc(c.id)}" aria-label="Edit">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function renderSpendView(s) {
+      const cats = CATEGORIES[app.spend.bucket] || CATEGORIES.wants;
+      const filtered = s.transactions.filter((t) =>
+        ['needs', 'wants', 'savings'].includes(app.txnFilter) ? t.bucket === app.txnFilter : true
+      );
+
+      const groups = new Map();
+      for (const t of filtered) {
+        if (!groups.has(t.date)) groups.set(t.date, []);
+        groups.get(t.date).push(t);
+      }
+
+      const heroCap = s.cal.status === 'past' ? `${ymLabel(s.monthKey)} Closing Cash` : 'Safe-to-Spend on Wants Today';
+      const heroVal = s.cal.status === 'past' ? money(s.cashLeft, s.currency) : `${money(s.safePerDay, s.currency)} / day`;
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1>Daily Spending</h1>
+            <p class="page-sub">
+              ${s.cal.status === 'current' ? `${s.cal.remainingDays} days left in ${esc(ymLabel(s.monthKey))}` : esc(ymLabel(s.monthKey))}
+            </p>
+          </div>
+        </div>
+
+        <div class="card card-hero">
+          <div class="card-head" style="margin-bottom:6px;">
+            <span class="kicker">${esc(heroCap)}</span>
+            ${s.cal.status === 'current' ? `<span class="mono" style="font-size:0.76rem;opacity:0.9;">Today: ${esc(money(s.spentToday, s.currency))}</span>` : ''}
+          </div>
+          <div class="hero-figure">${esc(heroVal)}</div>
+          <div class="metrics-grid">
+            <div>
+              <div class="metric-label">Wants Left</div>
+              <div class="metric-value">${esc(money(s.wantsLeft, s.currency))}</div>
+            </div>
+            <div>
+              <div class="metric-label">Needs Left</div>
+              <div class="metric-value">${esc(money(s.needsLeft, s.currency))}</div>
+            </div>
+            <div>
+              <div class="metric-label">Cash Left</div>
+              <div class="metric-value">${esc(money(s.cashLeft, s.currency))}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tactile Quick Expense Logger -->
+        <form id="form-spend" class="card">
+          <div class="card-head">
+            <h2 class="card-title">Log Expense</h2>
+            <span style="font-size:0.76rem;color:var(--ink-3);">${esc(ymLabel(s.monthKey, true))}</span>
+          </div>
+
+          <div class="field">
+            <div class="amount-box">
+              <span class="amount-prefix">${esc(s.currency)}</span>
+              <input
+                id="inp-spend-amt"
+                class="amount-input"
+                type="number"
+                step="0.01"
+                min="0.01"
+                inputmode="decimal"
+                placeholder="0.00"
+                value="${esc(app.spend.amount)}"
+                required
+              />
+              ${app.spend.amount ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-amt">Clear</button>` : ''}
+            </div>
+            <div class="quick-add-pills">
+              <button type="button" class="quick-step-btn" data-add-amt="5">+5</button>
+              <button type="button" class="quick-step-btn" data-add-amt="10">+10</button>
+              <button type="button" class="quick-step-btn" data-add-amt="20">+20</button>
+              <button type="button" class="quick-step-btn" data-add-amt="50">+50</button>
+              <button type="button" class="quick-step-btn" data-add-amt="100">+100</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">50 / 30 / 20 Bucket</span>
+            <div class="seg-3">
+              ${['needs', 'wants', 'savings']
+                .map(
+                  (b) => `
+                    <button type="button" class="seg-btn ${app.spend.bucket === b ? 'sel-' + b : ''}" data-spend-bucket="${b}">
+                      ${bName(b)}
+                    </button>
+                  `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label">Category</span>
+            <div class="chips-wrap">
+              ${cats
+                .map(
+                  (c) => `
+                    <button type="button" class="cat-btn ${app.spend.category === c ? 'selected' : ''}" data-spend-cat="${esc(c)}">
+                      ${esc(c)}
+                    </button>
+                  `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          ${
+            app.spend.bucket === 'savings' && app.store.vaults.length > 0
+              ? `
+                <div class="field">
+                  <label class="label" for="inp-spend-vault">Credit Savings Vault</label>
+                  <select id="inp-spend-vault" class="select">
+                    <option value="">Do not link to vault</option>
+                    ${app.store.vaults.map((v) => `<option value="${esc(v.id)}" ${app.spend.linkedVaultId === v.id ? 'selected' : ''}>${esc(v.name)} (${esc(money(v.currentBalance, s.currency))})</option>`).join('')}
+                  </select>
+                </div>
+              `
+              : ''
+          }
+
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div>
+              <label class="label" for="inp-spend-date">Date</label>
+              <input id="inp-spend-date" class="input" type="date" value="${esc(app.spend.date)}" required />
+            </div>
+            <div>
+              <label class="label" for="inp-spend-note">Short Note</label>
+              <input id="inp-spend-note" class="input" type="text" maxlength="80" placeholder="e.g. RON95, Lunch, Kopi" value="${esc(app.spend.note)}" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-full" data-action="submit-spend">
+            Save ${bName(app.spend.bucket)} Expense
+          </button>
+        </form>
+
+        <!-- Transactions Feed -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Recent Expenses</h2>
+              <div style="font-size:0.76rem;color:var(--ink-3);margin-top:2px;">
+                Daily variable total: <span class="mono">${esc(money(s.totalVar, s.currency))}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="filter-strip">
+            ${[
+              { id: 'all', lbl: `All (${s.transactions.length})` },
+              { id: 'needs', lbl: 'Needs' },
+              { id: 'wants', lbl: 'Wants' },
+              { id: 'savings', lbl: 'Savings' },
+            ]
+              .map(
+                (f) => `
+                  <button type="button" class="filter-chip ${app.txnFilter === f.id ? 'active' : ''}" data-txn-filter="${f.id}">
+                    ${esc(f.lbl)}
+                  </button>
+                `
+              )
+              .join('')}
+          </div>
+
+          ${
+            filtered.length === 0
+              ? `<div style="text-align:center;padding:22px 10px;color:var(--ink-3);font-size:0.84rem;">No daily expenses logged yet for ${esc(ymLabel(s.monthKey))}.</div>`
+              : Array.from(groups.entries())
+                  .map(([dt, list]) => {
+                    const daySum = list.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+                    return `
+                      <div style="margin-top:10px;">
+                        <div style="display:flex;justify-content:space-between;font-size:0.73rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-3);padding-bottom:5px;border-bottom:1px solid var(--line-soft);">
+                          <span>${esc(prettyDate(dt))}</span>
+                          <span class="mono">${esc(money(daySum, s.currency))}</span>
+                        </div>
+                        ${list
+                          .map(
+                            (t) => `
+                              <div class="row-item">
+                                <div class="row-text">
+                                  <p class="row-name">${esc(t.category)}</p>
+                                  <div class="row-meta">
+                                    <span class="pill pill-${esc(t.bucket)}">${bName(t.bucket)}</span>
+                                    ${t.note ? `<span>${esc(t.note)}</span>` : ''}
+                                  </div>
+                                </div>
+                                <div class="row-end">
+                                  <span class="mono" style="font-weight:700;font-size:0.9rem;">${esc(money(t.amount, s.currency))}</span>
+                                  <button type="button" class="icon-action" data-del-txn="${esc(t.id)}" aria-label="Delete" style="color:var(--danger);">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+                                  </button>
+                                </div>
+                              </div>
+                            `
+                          )
+                          .join('')}
+                      </div>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function renderVaultsView(s) {
+      const vaults = app.store.vaults;
+      const totalSaved = vaults.reduce((acc, v) => acc + (Number(v.currentBalance) || 0), 0);
+      const totalGoal = vaults.reduce((acc, v) => acc + (Number(v.targetAmount) || 0), 0);
+      const goalPct = totalGoal > 0 ? Math.min(100, (totalSaved / totalGoal) * 100) : 0;
+      const monthlySave = s.buckets.savings.used;
+
+      return `
+        <div class="page-head">
+          <div>
+            <h1>Savings Vaults</h1>
+            <p class="page-sub">Emergency fund, ASB &amp; personal goals</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-action="open-new-vault">+ New Vault</button>
+        </div>
+
+        <div class="card card-hero">
+          <div class="card-head" style="margin-bottom:6px;">
+            <span class="kicker">Cumulative Personal Savings</span>
+            <span class="mono" style="font-size:0.76rem;opacity:0.9;">${goalPct.toFixed(0)}% of goals</span>
+          </div>
+          <div class="hero-figure">${esc(money(totalSaved, s.currency))}</div>
+          <div class="metrics-grid">
+            <div>
+              <div class="metric-label">${esc(ymLabel(s.monthKey, true))} Saved</div>
+              <div class="metric-value">${esc(money(monthlySave, s.currency))}</div>
+            </div>
+            <div>
+              <div class="metric-label">Savings Rate</div>
+              <div class="metric-value">${s.savingsRate.toFixed(1)}%</div>
+            </div>
+            <div>
+              <div class="metric-label">Target (${s.ratios.savings}%)</div>
+              <div class="metric-value">${esc(money(s.buckets.savings.target, s.currency))}</div>
+            </div>
+          </div>
+        </div>
+
+        ${
+          s.totalIncome > 0 && s.cashLeft > 0
+            ? `
+              <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="min-width:0;flex:1;">
+                  <h2 class="card-title">Unspent ${esc(ymLabel(s.monthKey, true))} Cash</h2>
+                  <div style="font-size:0.8rem;color:var(--ink-2);margin-top:2px;">
+                    <strong class="mono">${esc(money(s.cashLeft, s.currency))}</strong> unallocated after commitments &amp; expenses.
+                  </div>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" data-action="open-sweep">Sweep to Vault</button>
+              </div>
+            `
+            : ''
+        }
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Your Personal Vaults</h2>
+          </div>
+
+          ${
+            vaults.length === 0
+              ? `<div style="text-align:center;padding:20px;color:var(--ink-3);font-size:0.84rem;">No vaults yet. Tap <strong>+ New Vault</strong> above.</div>`
+              : vaults
+                  .map((v) => {
+                    const pct = v.targetAmount > 0 ? Math.min(100, (v.currentBalance / v.targetAmount) * 100) : 0;
+                    const rem = Math.max(0, Number(v.targetAmount) - Number(v.currentBalance));
+                    let forecast = '';
+                    if (rem <= 0 && v.targetAmount > 0) forecast = 'Goal reached!';
+                    else if (monthlySave > 0 && rem > 0) forecast = `${money(rem, s.currency)} left (~${Math.ceil(rem / monthlySave)} mo at current rate)`;
+                    else if (v.targetAmount > 0) forecast = `${money(rem, s.currency)} remaining`;
+
+                    return `
+                      <div class="bucket-row" style="padding:14px 0;">
+                        <div class="bucket-head">
+                          <div style="min-width:0;">
+                            <div style="font-weight:750;font-size:0.93rem;">${esc(v.name)}</div>
+                            <div style="font-size:0.75rem;color:var(--ink-3);margin-top:2px;">${esc(forecast)}</div>
+                          </div>
+                          <div style="text-align:right;flex-shrink:0;">
+                            <div class="mono" style="font-weight:800;font-size:0.95rem;">${esc(money(v.currentBalance, s.currency))}</div>
+                            ${v.targetAmount > 0 ? `<div class="mono" style="font-size:0.73rem;color:var(--ink-3);">of ${esc(money(v.targetAmount, s.currency))} (${pct.toFixed(0)}%)</div>` : ''}
+                          </div>
+                        </div>
+
+                        ${
+                          v.targetAmount > 0
+                            ? `<div class="bar-track" style="margin:8px 0 10px;"><div class="bar-seg" style="width:${pct.toFixed(1)}%;background:var(--savings);"></div></div>`
+                            : ''
+                        }
+
+                        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
+                          <button type="button" class="btn btn-secondary btn-sm" data-vault-adj="${esc(v.id)}" data-mode="deposit">+ Deposit</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-vault-adj="${esc(v.id)}" data-mode="withdraw">− Withdraw</button>
+                          <button type="button" class="btn btn-ghost btn-sm" data-edit-vault="${esc(v.id)}">Edit</button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')
+          }
+        </div>
+      `;
+    }
+
+    function renderDataView(s) {
+      const st = app.store.settings;
+      return `
+        <div class="page-head">
+          <div>
+            <h1>Insights &amp; Backup</h1>
+            <p class="page-sub">${esc(ymLabel(s.monthKey))} summary, ratios &amp; local data</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">Where ${esc(ymLabel(s.monthKey, true))} Pay Went</h2>
+            <span class="mono" style="font-size:0.78rem;color:var(--ink-3);">${esc(money(s.totalIncome, s.currency))}</span>
+          </div>
+
+          ${['needs', 'wants', 'savings']
+            .map((k) => {
+              const b = s.buckets[k];
+              return `
+                <div class="row-item">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <span class="pill pill-${k}">${bName(k)} (${b.ratio}%)</span>
+                      <span class="mono" style="font-size:0.76rem;color:var(--ink-3);">Actual ${b.incomePct.toFixed(1)}%</span>
+                    </div>
+                    <div class="row-meta">
+                      <span>Fixed <span class="mono">${esc(money(b.fixedTotal, s.currency))}</span> · Daily <span class="mono">${esc(money(b.varTotal, s.currency))}</span></span>
+                    </div>
+                  </div>
+                  <span class="mono" style="font-weight:750;font-size:0.92rem;">${esc(money(b.used, s.currency))}</span>
+                </div>
+              `;
+            })
+            .join('')}
+
+          ${
+            s.topCategories.length > 0
+              ? `
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft);">
+                  <div class="kicker" style="margin-bottom:8px;">Top Daily Categories</div>
+                  ${s.topCategories
+                    .slice(0, 5)
+                    .map(
+                      (c) => `
+                        <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.83rem;">
+                          <span>${esc(c.category)} <span style="color:var(--ink-3);">(${c.count})</span></span>
+                          <span class="mono" style="font-weight:700;">${esc(money(c.amount, s.currency))}</span>
+                        </div>
+                      `
+                    )
+                    .join('')}
+                </div>
+              `
+              : ''
+          }
+        </div>
+
+        <form id="form-settings" class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Customize 50 / 30 / 20 Rule</h2>
+              <div style="font-size:0.75rem;color:var(--ink-3);margin-top:2px;">Must add up to 100%</div>
+            </div>
+          </div>
+
+          <div class="chips-wrap" style="margin-bottom:12px;">
+            <button type="button" class="cat-btn" data-preset="50,30,20">50 / 30 / 20 Classic</button>
+            <button type="button" class="cat-btn" data-preset="60,20,20">60 / 20 / 20 High Bills</button>
+            <button type="button" class="cat-btn" data-preset="50,20,30">50 / 20 / 30 Fast Saver</button>
+          </div>
+
+          <div class="seg-3" style="margin-bottom:12px;">
+            <div>
+              <label class="label" for="inp-r-needs">Needs %</label>
+              <input id="inp-r-needs" class="input mono" type="number" min="0" max="100" value="${s.ratios.needs}" required />
+            </div>
+            <div>
+              <label class="label" for="inp-r-wants">Wants %</label>
+              <input id="inp-r-wants" class="input mono" type="number" min="0" max="100" value="${s.ratios.wants}" required />
+            </div>
+            <div>
+              <label class="label" for="inp-r-savings">Savings %</label>
+              <input id="inp-r-savings" class="input mono" type="number" min="0" max="100" value="${s.ratios.savings}" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="inp-currency">Currency Symbol</label>
+            <input id="inp-currency" class="input mono" type="text" maxlength="5" value="${esc(st.currency || 'RM')}" required />
+          </div>
+
+          <label class="check-line" style="margin-bottom:12px;">
+            <input id="inp-autocopy" type="checkbox" ${st.autoCopyCommitments !== false ? 'checked' : ''} />
+            <span>Automatically copy recurring commitments to new months</span>
+          </label>
+
+          <button type="submit" class="btn btn-primary btn-full">Save Rule &amp; Settings</button>
+        </form>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Progressive Web App (PWA) &amp; Device Storage</h2>
+              <div style="font-size:0.75rem;color:var(--ink-3);margin-top:2px;">
+                Engine: <strong>${esc(dbAdapter.getMode())}</strong>${dbAdapter.isPersisted() ? ' · Persistent Protected' : ''}
+              </div>
+            </div>
+            <span class="pill pill-savings">${app.isStandalone ? 'Installed PWA' : 'Auto-Save On'}</span>
+          </div>
+
+          <p style="margin:0 0 12px;font-size:0.8rem;color:var(--ink-2);line-height:1.45;">
+            Every entry is saved automatically on this device with zero cloud servers.
+            ${!app.isStandalone ? 'Install Ringgit Ledger to your phone Home Screen for permanent full-screen offline access.' : ''}
+          </p>
+
+          ${
+            !app.isStandalone
+              ? `
+                <button type="button" class="btn btn-primary btn-full" style="margin-bottom:10px;" data-action="install-or-guide">
+                  ${app.deferredPrompt ? 'Install App to Home Screen' : 'How to Install App on Home Screen'}
+                </button>
+              `
+              : ''
+          }
+
+          <div class="grid-2" style="margin-bottom:10px;">
+            <button type="button" class="btn btn-secondary btn-sm" data-action="export-csv">Export ${esc(ymLabel(s.monthKey, true))} CSV</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="export-json">Backup JSON</button>
+            <label for="file-restore" class="btn btn-secondary btn-sm" style="cursor:pointer;">Restore JSON</label>
+            <input id="file-restore" type="file" accept=".json,application/json" style="display:none;" />
+            <button type="button" class="btn btn-secondary btn-sm" data-action="load-demo">Load Sample RM 4,800</button>
+          </div>
+
+          <div style="padding-top:10px;border-top:1px solid var(--line-soft);display:flex;justify-content:flex-end;">
+            <button type="button" class="btn btn-danger btn-sm" data-action="ask-reset">Start Fresh (Clear Data)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderModalSheet(s) {
+      if (!app.modal) return '';
+      const cur = s.currency;
+
+      if (app.modal.type === 'pwa-guide') {
+        return `
+          <div class="overlay" id="overlay-bg">
+            <div class="sheet">
+              <div class="sheet-head">
+                <h2 class="sheet-title">Install as Offline Phone App (PWA)</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <div style="font-size:0.84rem;color:var(--ink-2);display:flex;flex-direction:column;gap:10px;line-height:1.5;">
+                <div style="background:var(--bg-subtle);padding:12px;border-radius:var(--r-sm);">
+                  <strong style="color:var(--ink-1);">iPhone / iPad (Safari):</strong><br />
+                  1. Open the hosted PWA link in <strong>Safari</strong> (note: in-app file previewers isolate temporary storage from Safari).<br />
+                  2. Tap the <strong>Share</strong> icon at the bottom of Safari.<br />
+                  3. Tap <strong>Add to Home Screen</strong> — it launches full-screen offline and keeps all entries permanently on your iPhone.
+                </div>
+                <div style="background:var(--bg-subtle);padding:12px;border-radius:var(--r-sm);">
+                  <strong style="color:var(--ink-1);">Android / Chrome / Edge:</strong><br />
+                  Open in Chrome, tap <strong>⋮</strong> (menu) → <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                </div>
+                <div style="font-size:0.78rem;color:var(--ink-3);">
+                  Tip: Use <strong>Backup JSON</strong> &amp; <strong>Restore JSON</strong> under Insights anytime to transfer entries or save a backup file to your phone's Files app.
+                </div>
+              </div>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-primary" data-action="close-modal">Got It</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'income') {
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-income">
+              <div class="sheet-head">
+                <h2 class="sheet-title">${esc(ymLabel(s.monthKey))} Income</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <div class="field">
+                <label class="label" for="m-nett">Monthly Nett Salary (${esc(cur)})</label>
+                <input id="m-nett" class="input mono" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 4800.00" value="${s.nettSalary > 0 ? s.nettSalary : ''}" required />
+              </div>
+              <div class="field">
+                <label class="label" for="m-extra">Extra Allowance / OT / Bonus (${esc(cur)})</label>
+                <input id="m-extra" class="input mono" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0.00" value="${s.extraIncome > 0 ? s.extraIncome : ''}" />
+              </div>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save Income</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'cmt') {
+        const d = app.modal.draft;
+        const isEdit = Boolean(d.id);
+        const presets = CMT_PRESETS[d.bucket] || CMT_PRESETS.needs;
+
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-cmt">
+              <div class="sheet-head">
+                <h2 class="sheet-title">${isEdit ? 'Edit Commitment' : 'Add Monthly Commitment'}</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+
+              <div class="field">
+                <span class="label">50 / 30 / 20 Bucket</span>
+                <div class="seg-3">
+                  ${['needs', 'wants', 'savings']
+                    .map(
+                      (b) => `<button type="button" class="seg-btn ${d.bucket === b ? 'sel-' + b : ''}" data-m-cmt-bucket="${b}">${bName(b)}</button>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+
+              ${
+                !isEdit
+                  ? `
+                    <div class="field">
+                      <span class="label">Quick Suggestions</span>
+                      <div class="chips-wrap">
+                        ${presets.map((p) => `<button type="button" class="cat-btn ${d.name === p ? 'selected' : ''}" data-m-preset="${esc(p)}">${esc(p)}</button>`).join('')}
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
+
+              <div class="field">
+                <label class="label" for="m-cmt-name">Commitment Name</label>
+                <input id="m-cmt-name" class="input" type="text" maxlength="60" placeholder="e.g. Car Loan Instalment" value="${esc(d.name || '')}" required />
+              </div>
+
+              <div class="grid-2" style="margin-bottom:12px;">
+                <div>
+                  <label class="label" for="m-cmt-amt">Amount (${esc(cur)})</label>
+                  <input id="m-cmt-amt" class="input mono" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" value="${esc(d.amount || '')}" required />
+                </div>
+                <div>
+                  <label class="label" for="m-cmt-day">Due Day (1–31)</label>
+                  <input id="m-cmt-day" class="input mono" type="number" min="1" max="31" value="${esc(d.dueDay || 1)}" required />
+                </div>
+              </div>
+
+              ${
+                d.bucket === 'savings' && app.store.vaults.length > 0
+                  ? `
+                    <div class="field">
+                      <label class="label" for="m-cmt-vault">Auto-Credit Vault When Checked Paid</label>
+                      <select id="m-cmt-vault" class="select">
+                        <option value="">None (track in monthly budget only)</option>
+                        ${app.store.vaults.map((v) => `<option value="${esc(v.id)}" ${d.linkedVaultId === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}
+                      </select>
+                    </div>
+                  `
+                  : ''
+              }
+
+              <label class="check-line">
+                <input id="m-cmt-paid" type="checkbox" ${d.isPaid ? 'checked' : ''} />
+                <span>Already paid / transferred for ${esc(ymLabel(s.monthKey, true))}</span>
+              </label>
+
+              <label class="check-line">
+                <input id="m-cmt-rec" type="checkbox" ${d.isRecurring !== false ? 'checked' : ''} />
+                <span>Repeat automatically every calendar month</span>
+              </label>
+
+              <div class="sheet-foot" style="justify-content:${isEdit ? 'space-between' : 'flex-end'};">
+                ${isEdit ? `<button type="button" class="btn btn-danger btn-sm" data-action="delete-cmt">Delete</button>` : ''}
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">${isEdit ? 'Save Changes' : 'Add Commitment'}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'vault') {
+        const d = app.modal.draft;
+        const isEdit = Boolean(d.id);
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-vault">
+              <div class="sheet-head">
+                <h2 class="sheet-title">${isEdit ? 'Edit Vault' : 'New Savings Vault'}</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <div class="field">
+                <label class="label" for="m-v-name">Goal / Vault Name</label>
+                <input id="m-v-name" class="input" type="text" maxlength="60" placeholder="e.g. House Deposit" value="${esc(d.name || '')}" required />
+              </div>
+              <div class="grid-2">
+                <div>
+                  <label class="label" for="m-v-target">Target Goal (${esc(cur)})</label>
+                  <input id="m-v-target" class="input mono" type="number" step="0.01" min="0" inputmode="decimal" value="${d.targetAmount ?? ''}" required />
+                </div>
+                <div>
+                  <label class="label" for="m-v-bal">Current Saved (${esc(cur)})</label>
+                  <input id="m-v-bal" class="input mono" type="number" step="0.01" min="0" inputmode="decimal" value="${d.currentBalance ?? 0}" required />
+                </div>
+              </div>
+              <div class="sheet-foot" style="justify-content:${isEdit ? 'space-between' : 'flex-end'};">
+                ${isEdit ? `<button type="button" class="btn btn-danger btn-sm" data-action="delete-vault">Delete</button>` : ''}
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Vault</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'vault-adj') {
+        const { vault, mode } = app.modal;
+        const isDep = mode === 'deposit';
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-vadj">
+              <div class="sheet-head">
+                <h2 class="sheet-title">${isDep ? 'Deposit into' : 'Withdraw from'} ${esc(vault.name)}</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <p style="margin:0 0 12px;font-size:0.82rem;color:var(--ink-2);">Current balance: <strong class="mono">${esc(money(vault.currentBalance, cur))}</strong></p>
+              <div class="field">
+                <label class="label" for="m-vadj-amt">Amount (${esc(cur)})</label>
+                <input id="m-vadj-amt" class="input mono" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required />
+              </div>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">${isDep ? 'Confirm Deposit' : 'Confirm Withdraw'}</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'sweep') {
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-sweep">
+              <div class="sheet-head">
+                <h2 class="sheet-title">Sweep Unspent Surplus</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <div class="field">
+                <label class="label" for="m-sweep-amt">Amount to Sweep (${esc(cur)})</label>
+                <input id="m-sweep-amt" class="input mono" type="number" step="0.01" min="0.01" max="${s.cashLeft.toFixed(2)}" value="${s.cashLeft.toFixed(2)}" required />
+              </div>
+              <div class="field">
+                <label class="label" for="m-sweep-vault">Destination Vault</label>
+                <select id="m-sweep-vault" class="select" required>
+                  ${app.store.vaults.map((v) => `<option value="${esc(v.id)}">${esc(v.name)} (${esc(money(v.currentBalance, cur))})</option>`).join('')}
+                </select>
+              </div>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Sweep to Vault</button>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'reset') {
+        return `
+          <div class="overlay" id="overlay-bg">
+            <div class="sheet">
+              <div class="sheet-head">
+                <h2 class="sheet-title">Start Fresh with RM 0?</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <p style="margin:0;font-size:0.86rem;color:var(--ink-2);">
+                This clears all current salary entries, commitments, and transactions so you can enter your own personal figures from scratch.
+              </p>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                <button type="button" class="btn btn-danger" data-action="confirm-reset">Clear &amp; Start Fresh</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'export-preview') {
+        return `
+          <div class="overlay" id="overlay-bg">
+            <div class="sheet">
+              <div class="sheet-head">
+                <h2 class="sheet-title">${esc(app.modal.title)}</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+              <textarea id="export-textarea" class="input mono" rows="7" readonly style="font-size:12px;">${esc(app.modal.content)}</textarea>
+              <div class="sheet-foot">
+                <button type="button" class="btn btn-ghost" data-action="close-modal">Close</button>
+                <button type="button" class="btn btn-primary" data-action="copy-export">Copy to Clipboard</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return '';
+    }
+
+    function render() {
+      const root = document.getElementById('app');
+      if (!root || !app.store) return;
+
+      const isDark = app.store.settings.theme === 'dark';
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+
+      const lastSaved = dbAdapter.getLastSaved();
+      const savedSub = lastSaved
+        ? 'Saved locally · ' + new Date(lastSaved).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })
+        : 'Saved on device · Offline';
+
+      const s = calculateSummary(app.store, app.ym);
+      let viewHtml = '';
+      if (app.tab === 'plan') viewHtml = renderPlanView(s);
+      else if (app.tab === 'spend') viewHtml = renderSpendView(s);
+      else if (app.tab === 'save') viewHtml = renderVaultsView(s);
+      else viewHtml = renderDataView(s);
+
+      root.innerHTML = `
+        <div class="shell">
+          <header class="topbar">
+            <div class="brand">
+              <div class="brand-logo">${esc(s.currency)}</div>
+              <div class="brand-text-wrap">
+                <p class="brand-title">Ringgit Ledger</p>
+                <div class="brand-sub">
+                  <span class="status-dot"></span>
+                  <span>${esc(savedSub)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="topbar-controls">
+              ${
+                !app.isStandalone
+                  ? `
+                    <button type="button" class="theme-btn" data-action="install-or-guide" aria-label="Install PWA App" title="Install App">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </button>
+                  `
+                  : ''
+              }
+              <div class="month-pill">
+                <button type="button" class="month-btn" data-action="prev-month" aria-label="Previous month">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <span class="month-label">${esc(ymLabel(app.ym, true))}</span>
+                <button type="button" class="month-btn" data-action="next-month" aria-label="Next month">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+              <button type="button" class="theme-btn" data-action="toggle-theme" aria-label="Toggle dark mode">
+                ${
+                  isDark
+                    ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>`
+                    : `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
+                }
+              </button>
+            </div>
+          </header>
+
+          <main>${viewHtml}</main>
+        </div>
+
+        <nav class="tabbar" aria-label="Primary navigation">
+          <div class="tabbar-inner">
+            <button type="button" class="tab-item ${app.tab === 'plan' ? 'active' : ''}" data-tab="plan">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="14" x2="13" y2="14"/></svg>
+              <span>Plan</span>
+            </button>
+            <button type="button" class="tab-item ${app.tab === 'spend' ? 'active' : ''}" data-tab="spend">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              <span>Spend</span>
+            </button>
+            <button type="button" class="tab-item ${app.tab === 'save' ? 'active' : ''}" data-tab="save">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><rect x="15" y="9" width="6" height="6" rx="1"/></svg>
+              <span>Vaults</span>
+            </button>
+            <button type="button" class="tab-item ${app.tab === 'data' ? 'active' : ''}" data-tab="data">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              <span>Insights</span>
+            </button>
+          </div>
+        </nav>
+
+        ${renderModalSheet(s)}
+        ${app.toast ? `<div class="toast">${esc(app.toast)}</div>` : ''}
+      `;
+    }
+
+    function captureSpendDraft() {
+      const a = document.getElementById('inp-spend-amt');
+      const d = document.getElementById('inp-spend-date');
+      const n = document.getElementById('inp-spend-note');
+      const v = document.getElementById('inp-spend-vault');
+      if (a) app.spend.amount = a.value;
+      if (d) app.spend.date = d.value;
+      if (n) app.spend.note = n.value;
+      if (v) app.spend.linkedVaultId = v.value;
+    }
+
+    function captureCmtDraft() {
+      if (app.modal?.type !== 'cmt') return;
+      const d = app.modal.draft;
+      const n = document.getElementById('m-cmt-name');
+      const a = document.getElementById('m-cmt-amt');
+      const day = document.getElementById('m-cmt-day');
+      const v = document.getElementById('m-cmt-vault');
+      const p = document.getElementById('m-cmt-paid');
+      const r = document.getElementById('m-cmt-rec');
+      if (n) d.name = n.value;
+      if (a) d.amount = a.value;
+      if (day) d.dueDay = day.value;
+      if (v) d.linkedVaultId = v.value;
+      if (p) d.isPaid = p.checked;
+      if (r) d.isRecurring = r.checked;
+    }
+
+    async function changeMonth(nextYm) {
+      app.ym = nextYm;
+      const res = await ensureMonthReady(app.store, nextYm);
+      app.banner =
+        res.copied > 0 && res.from
+          ? `Copied ${res.copied} recurring commitments from ${ymLabel(res.from)} as unpaid.`
+          : '';
+      if (!app.spend.date.startsWith(nextYm)) {
+        app.spend.date = calendarInfo(nextYm).defaultDate;
+      }
+      render();
+    }
+
+    function exportOrPreview(filename, content, mime, title) {
+      try {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (_) {}
+      // Also open copyable sheet so iOS WebView users can copy in 1 tap
+      app.modal = { type: 'export-preview', title, content };
+      render();
+    }
+
+    function bindInteractions() {
+      const root = document.getElementById('app');
+
+      root.addEventListener('click', async (e) => {
+        const t = e.target;
+
+        if (t.id === 'overlay-bg' || t.closest('[data-action="close-modal"]')) {
+          app.modal = null;
+          render();
+          return;
+        }
+
+        const tabBtn = t.closest('[data-tab]');
+        if (tabBtn) {
+          captureSpendDraft();
+          app.tab = tabBtn.dataset.tab;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+          return;
+        }
+
+        const actEl = t.closest('[data-action]');
+        const act = actEl ? actEl.dataset.action : '';
+
+        if (act === 'prev-month') {
+          await changeMonth(shiftYm(app.ym, -1));
+          return;
+        }
+        if (act === 'next-month') {
+          await changeMonth(shiftYm(app.ym, 1));
+          return;
+        }
+        if (act === 'install-or-guide') {
+          if (app.deferredPrompt) {
+            const p = app.deferredPrompt;
+            app.deferredPrompt = null;
+            await p.prompt();
+            await p.userChoice.catch(() => null);
+            render();
+            return;
+          }
+          app.modal = { type: 'pwa-guide' };
+          render();
+          return;
+        }
+        if (act === 'toggle-theme') {
+          app.store.settings.theme = app.store.settings.theme === 'dark' ? 'light' : 'dark';
+          await dbAdapter.save(app.store);
+          render();
+          return;
+        }
+        if (act === 'dismiss-banner') {
+          app.banner = '';
+          render();
+          return;
+        }
+        if (act === 'start-fresh') {
+          app.store = createDefaultStore(false);
+          await ensureMonthReady(app.store, app.ym);
+          await dbAdapter.save(app.store);
+          app.modal = { type: 'income' };
+          render();
+          showToast('Cleared sample data — enter your salary');
+          return;
+        }
+        if (act === 'open-income') {
+          app.modal = { type: 'income' };
+          render();
+          return;
+        }
+        if (act === 'go-ratios') {
+          app.tab = 'data';
+          render();
+          return;
+        }
+        if (act === 'open-add-cmt') {
+          app.modal = {
+            type: 'cmt',
+            draft: { name: '', amount: '', bucket: 'needs', dueDay: 1, isPaid: false, isRecurring: true, linkedVaultId: '' },
+          };
+          render();
+          return;
+        }
+        if (act === 'delete-cmt' && app.modal?.type === 'cmt') {
+          const id = app.modal.draft.id;
+          app.modal = null;
+          app.store.isDemoSeeded = false;
+          await deleteCommitmentItem(app.store, id);
+          render();
+          showToast('Commitment removed');
+          return;
+        }
+        if (act === 'clear-amt') {
+          captureSpendDraft();
+          app.spend.amount = '';
+          render();
+          return;
+        }
+        if (act === 'open-new-vault') {
+          app.modal = { type: 'vault', draft: { name: '', targetAmount: '', currentBalance: 0 } };
+          render();
+          return;
+        }
+        if (act === 'delete-vault' && app.modal?.type === 'vault') {
+          const id = app.modal.draft.id;
+          app.store.vaults = app.store.vaults.filter((v) => v.id !== id);
+          app.modal = null;
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Vault removed');
+          return;
+        }
+        if (act === 'open-sweep') {
+          if (!app.store.vaults.length) {
+            showToast('Create a vault first');
+            return;
+          }
+          app.modal = { type: 'sweep' };
+          render();
+          return;
+        }
+        if (act === 'load-demo') {
+          app.store = createDefaultStore(true);
+          app.ym = currentYm();
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Loaded sample RM 4,800 setup');
+          return;
+        }
+        if (act === 'ask-reset') {
+          app.modal = { type: 'reset' };
+          render();
+          return;
+        }
+        if (act === 'confirm-reset') {
+          app.modal = null;
+          app.store = createDefaultStore(false);
+          await ensureMonthReady(app.store, app.ym);
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Cleared — ready for your own numbers');
+          return;
+        }
+        if (act === 'export-json') {
+          exportOrPreview(
+            'ringgit-ledger-backup.json',
+            JSON.stringify(app.store, null, 2),
+            'application/json',
+            'Backup JSON Data'
+          );
+          return;
+        }
+        if (act === 'export-csv') {
+          const s = calculateSummary(app.store, app.ym);
+          const rows = [
+            ['Type', 'Month', 'Date', 'Name/Category', 'Bucket', 'Amount (' + s.currency + ')', 'Status/Note'],
+            ...s.commitments.map((c) => ['Commitment', c.monthKey, c.monthKey + '-' + String(c.dueDay || 1).padStart(2, '0'), '"' + c.name.replace(/"/g, '""') + '"', c.bucket.toUpperCase(), Number(c.amount).toFixed(2), c.isPaid ? 'Paid' : 'Unpaid']),
+            ...s.transactions.map((x) => ['Expense', x.monthKey, x.date, '"' + x.category.replace(/"/g, '""') + '"', x.bucket.toUpperCase(), Number(x.amount).toFixed(2), '"' + (x.note || '').replace(/"/g, '""') + '"']),
+          ];
+          exportOrPreview(
+            'ringgit-ledger-' + app.ym + '.csv',
+            rows.map((r) => r.join(',')).join('\n'),
+            'text/csv',
+            ymLabel(app.ym) + ' CSV Export'
+          );
+          return;
+        }
+        if (act === 'copy-export') {
+          const ta = document.getElementById('export-textarea');
+          if (ta) {
+            ta.select();
+            try {
+              await navigator.clipboard.writeText(ta.value);
+            } catch (_) {
+              document.execCommand('copy');
+            }
+            app.modal = null;
+            render();
+            showToast('Copied to clipboard!');
+          }
+          return;
+        }
+
+        // Quick +RM step pills
+        const stepBtn = t.closest('[data-add-amt]');
+        if (stepBtn) {
+          captureSpendDraft();
+          const curVal = Number(app.spend.amount) || 0;
+          app.spend.amount = (curVal + Number(stepBtn.dataset.addAmt)).toFixed(2);
+          render();
+          return;
+        }
+
+        // Commitment filters & toggles
+        const cf = t.closest('[data-cmt-filter]');
+        if (cf) {
+          app.cmtFilter = cf.dataset.cmtFilter;
+          render();
+          return;
+        }
+
+        const toggleCmt = t.closest('[data-toggle-cmt]');
+        if (toggleCmt) {
+          const c = app.store.commitments.find((x) => x.id === toggleCmt.dataset.toggleCmt);
+          if (c) {
+            app.store.isDemoSeeded = false;
+            await saveCommitmentItem(app.store, { ...c, isPaid: !c.isPaid });
+            render();
+            showToast(!c.isPaid ? `Marked "${c.name}" paid` : `Marked "${c.name}" unpaid`);
+          }
+          return;
+        }
+
+        const editCmt = t.closest('[data-edit-cmt]');
+        if (editCmt) {
+          const c = app.store.commitments.find((x) => x.id === editCmt.dataset.editCmt);
+          if (c) {
+            app.modal = { type: 'cmt', draft: { ...c } };
+            render();
+          }
+          return;
+        }
+
+        const mBucket = t.closest('[data-m-cmt-bucket]');
+        if (mBucket && app.modal?.type === 'cmt') {
+          captureCmtDraft();
+          app.modal.draft.bucket = mBucket.dataset.mCmtBucket;
+          if (app.modal.draft.bucket === 'savings' && !app.modal.draft.linkedVaultId && app.store.vaults[0]) {
+            app.modal.draft.linkedVaultId = app.store.vaults[0].id;
+          }
+          render();
+          return;
+        }
+
+        const mPreset = t.closest('[data-m-preset]');
+        if (mPreset && app.modal?.type === 'cmt') {
+          captureCmtDraft();
+          app.modal.draft.name = mPreset.dataset.mPreset;
+          render();
+          document.getElementById('m-cmt-amt')?.focus();
+          return;
+        }
+
+        // Spend bucket & category
+        const sBucket = t.closest('[data-spend-bucket]');
+        if (sBucket) {
+          captureSpendDraft();
+          const b = sBucket.dataset.spendBucket;
+          app.spend.bucket = b;
+          app.spend.category = CATEGORIES[b][0];
+          if (b === 'savings' && !app.spend.linkedVaultId && app.store.vaults[0]) {
+            app.spend.linkedVaultId = app.store.vaults[0].id;
+          }
+          render();
+          return;
+        }
+
+        const sCat = t.closest('[data-spend-cat]');
+        if (sCat) {
+          captureSpendDraft();
+          app.spend.category = sCat.dataset.spendCat;
+          render();
+          return;
+        }
+
+        const tf = t.closest('[data-txn-filter]');
+        if (tf) {
+          captureSpendDraft();
+          app.txnFilter = tf.dataset.txnFilter;
+          render();
+          return;
+        }
+
+        const delTxn = t.closest('[data-del-txn]');
+        if (delTxn) {
+          app.store.isDemoSeeded = false;
+          await deleteTxnItem(app.store, delTxn.dataset.delTxn);
+          render();
+          showToast('Expense deleted');
+          return;
+        }
+
+        // Vault adjust & edit
+        const vAdj = t.closest('[data-vault-adj]');
+        if (vAdj) {
+          const vault = app.store.vaults.find((x) => x.id === vAdj.dataset.vaultAdj);
+          if (vault) {
+            app.modal = { type: 'vault-adj', vault, mode: vAdj.dataset.mode || 'deposit' };
+            render();
+          }
+          return;
+        }
+
+        const editVault = t.closest('[data-edit-vault]');
+        if (editVault) {
+          const vault = app.store.vaults.find((x) => x.id === editVault.dataset.editVault);
+          if (vault) {
+            app.modal = { type: 'vault', draft: { ...vault } };
+            render();
+          }
+          return;
+        }
+
+        const ratioPreset = t.closest('[data-preset]');
+        if (ratioPreset) {
+          const [n, w, s] = ratioPreset.dataset.preset.split(',').map(Number);
+          document.getElementById('inp-r-needs').value = n;
+          document.getElementById('inp-r-wants').value = w;
+          document.getElementById('inp-r-savings').value = s;
+          return;
+        }
+      });
+
+      root.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const f = e.target;
+
+        if (f.id === 'modal-form-income') {
+          await ensureMonthReady(app.store, app.ym);
+          app.store.months[app.ym].nettSalary = Math.max(0, Number(document.getElementById('m-nett').value) || 0);
+          app.store.months[app.ym].extraIncome = Math.max(0, Number(document.getElementById('m-extra').value) || 0);
+          app.store.isDemoSeeded = false;
+          app.modal = null;
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Income updated');
+          return;
+        }
+
+        if (f.id === 'modal-form-cmt') {
+          captureCmtDraft();
+          const d = app.modal.draft;
+          if (!d.name.trim() || Number(d.amount) <= 0) return;
+          app.modal = null;
+          app.store.isDemoSeeded = false;
+          await saveCommitmentItem(app.store, { ...d, monthKey: app.ym });
+          render();
+          showToast(d.id ? 'Commitment updated' : 'Commitment added');
+          return;
+        }
+
+        if (f.id === 'form-spend') {
+          captureSpendDraft();
+          const amt = Number(app.spend.amount);
+          if (!amt || amt <= 0) {
+            showToast('Enter an amount above 0');
+            return;
+          }
+          const dt = app.spend.date || calendarInfo(app.ym).defaultDate;
+          app.store.isDemoSeeded = false;
+          await saveTxnItem(app.store, {
+            date: dt,
+            amount: amt,
+            category: app.spend.category,
+            bucket: app.spend.bucket,
+            note: app.spend.note,
+            linkedVaultId: app.spend.bucket === 'savings' ? app.spend.linkedVaultId : '',
+          });
+          app.spend.amount = '';
+          app.spend.note = '';
+          app.ym = dt.slice(0, 7);
+          render();
+          showToast('Expense logged');
+          return;
+        }
+
+        if (f.id === 'modal-form-vault') {
+          const d = app.modal.draft;
+          const name = document.getElementById('m-v-name').value.trim();
+          const targetAmount = Math.max(0, Number(document.getElementById('m-v-target').value) || 0);
+          const currentBalance = Math.max(0, Number(document.getElementById('m-v-bal').value) || 0);
+          if (!name) return;
+          if (d.id) {
+            const ex = app.store.vaults.find((v) => v.id === d.id);
+            if (ex) {
+              ex.name = name;
+              ex.targetAmount = targetAmount;
+              ex.currentBalance = currentBalance;
+            }
+          } else {
+            app.store.vaults.push({ id: uid('vault'), name, targetAmount, currentBalance, createdAt: new Date().toISOString() });
+          }
+          app.modal = null;
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Vault saved');
+          return;
+        }
+
+        if (f.id === 'modal-form-vadj') {
+          const { vault, mode } = app.modal;
+          const amt = Math.abs(Number(document.getElementById('m-vadj-amt').value) || 0);
+          if (amt <= 0) return;
+          addLedger(app.store, vault.id, mode === 'withdraw' ? -amt : amt);
+          app.modal = null;
+          await dbAdapter.save(app.store);
+          render();
+          showToast(mode === 'withdraw' ? 'Withdrew from vault' : 'Deposited into vault');
+          return;
+        }
+
+        if (f.id === 'modal-form-sweep') {
+          const amt = Number(document.getElementById('m-sweep-amt').value) || 0;
+          const vaultId = document.getElementById('m-sweep-vault').value;
+          if (amt <= 0 || !vaultId) return;
+          app.modal = null;
+          app.store.isDemoSeeded = false;
+          await saveTxnItem(app.store, {
+            date: calendarInfo(app.ym).defaultDate,
+            amount: amt,
+            category: 'Month-End Surplus Sweep',
+            bucket: 'savings',
+            note: 'Surplus swept from ' + ymLabel(app.ym),
+            linkedVaultId: vaultId,
+            isSweep: true,
+          });
+          render();
+          showToast('Surplus swept into vault!');
+          return;
+        }
+
+        if (f.id === 'form-settings') {
+          const needs = Math.round(Number(document.getElementById('inp-r-needs').value) || 0);
+          const wants = Math.round(Number(document.getElementById('inp-r-wants').value) || 0);
+          const savings = Math.round(Number(document.getElementById('inp-r-savings').value) || 0);
+          if (needs + wants + savings !== 100) {
+            showToast('Percentages must total 100% (currently ' + (needs + wants + savings) + '%)');
+            return;
+          }
+          app.store.settings.ratios = { needs, wants, savings };
+          app.store.settings.currency = document.getElementById('inp-currency').value.trim() || 'RM';
+          app.store.settings.autoCopyCommitments = document.getElementById('inp-autocopy').checked;
+          await ensureMonthReady(app.store, app.ym);
+          app.store.months[app.ym].ratios = { needs, wants, savings };
+          await dbAdapter.save(app.store);
+          render();
+          showToast('Saved budget rule & settings');
+        }
+      });
+
+      root.addEventListener('change', async (e) => {
+        if (e.target.id === 'file-restore') {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          try {
+            const parsed = JSON.parse(await f.text());
+            if (!parsed || !parsed.months) throw new Error('Invalid');
+            app.store = parsed;
+            await dbAdapter.save(app.store);
+            await ensureMonthReady(app.store, app.ym);
+            render();
+            showToast('Backup restored!');
+          } catch (_) {
+            showToast('Invalid JSON backup');
+          } finally {
+            e.target.value = '';
+          }
+        }
+      });
+    }
+
+    (async function start() {
+      app.isStandalone =
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+
+      // Keep hosted ./manifest.webmanifest on HTTP(S); fall back to data URI only on file://
+      if (location.protocol === 'file:') {
+        try {
+          const iconHref = document.querySelector('link[rel="apple-touch-icon"]')?.href || '';
+          const manifestObj = {
+            name: 'Ringgit Ledger — Salary & 50/30/20 Tracker',
+            short_name: 'Ringgit Ledger',
+            description: '100% private offline salary commitment allocator and 50/30/20 expense tracker.',
+            start_url: location.href.split('#')[0],
+            display: 'standalone',
+            background_color: '#F5F2EB',
+            theme_color: '#1A5E4B',
+            icons: iconHref
+              ? [{ src: iconHref, sizes: '180x180', type: 'image/png', purpose: 'any maskable' }]
+              : [],
+          };
+          const mLink = document.getElementById('pwa-manifest-link');
+          if (mLink) {
+            mLink.href =
+              'data:application/manifest+json;charset=utf-8,' +
+              encodeURIComponent(JSON.stringify(manifestObj));
+          }
+        } catch (_) {}
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        app.deferredPrompt = e;
+        render();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        app.deferredPrompt = null;
+        app.isStandalone = true;
+        render();
+        showToast('Installed on Home Screen!');
+      });
+
+      if (
+        'serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+      ) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      app.store = await dbAdapter.load();
+      await ensureMonthReady(app.store, app.ym);
+      bindInteractions();
+      render();
+    })();
+  </script>
+</body>
+</html>
