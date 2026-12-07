@@ -55,6 +55,10 @@
       --savings-soft: hsl(160, 46%, 92%);
       --savings-ink: hsl(163, 66%, 21%);
 
+      --transfer: hsl(252, 46%, 46%);
+      --transfer-soft: hsl(252, 54%, 93.5%);
+      --transfer-ink: hsl(252, 52%, 31%);
+
       --danger: hsl(4, 70%, 46%);
       --danger-soft: hsl(4, 72%, 94%);
 
@@ -106,6 +110,10 @@
       --savings-light: hsl(158, 60%, 63%);
       --savings-soft: hsla(159, 54%, 46%, 0.16);
       --savings-ink: hsl(159, 64%, 70%);
+
+      --transfer: hsl(252, 76%, 72%);
+      --transfer-soft: hsla(252, 70%, 62%, 0.18);
+      --transfer-ink: hsl(252, 85%, 80%);
 
       --danger: hsl(4, 78%, 62%);
       --danger-soft: hsla(4, 74%, 58%, 0.16);
@@ -524,6 +532,15 @@
     .pill-needs { background: var(--needs-soft); color: var(--needs-ink); }
     .pill-wants { background: var(--wants-soft); color: var(--wants-ink); }
     .pill-savings { background: var(--savings-soft); color: var(--savings-ink); }
+    .pill-transfer { background: var(--transfer-soft); color: var(--transfer-ink); }
+    .pill-source {
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      border: 1px solid var(--line-strong);
+      font-weight: 650;
+      font-size: 0.69rem;
+      padding: 1px 7px;
+    }
 
     .bar-track {
       width: 100%;
@@ -747,6 +764,12 @@
     }
     .quick-step-btn:active { transform: scale(0.95); }
 
+    .seg-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
     .seg-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -767,6 +790,45 @@
     .seg-btn.sel-needs { background: var(--needs-soft); border-color: var(--needs); color: var(--needs-ink); }
     .seg-btn.sel-wants { background: var(--wants-soft); border-color: var(--wants); color: var(--wants-ink); }
     .seg-btn.sel-savings { background: var(--savings-soft); border-color: var(--savings); color: var(--savings-ink); }
+    .seg-btn.sel-transfer { background: var(--transfer-soft); border-color: var(--transfer); color: var(--transfer-ink); }
+    .seg-btn.sel-mode { background: var(--brand-soft); border-color: var(--brand); color: var(--brand-ink); }
+
+    .receipt-box {
+      background: var(--bg-subtle);
+      border: 1px dashed var(--line-strong);
+      border-radius: var(--r-md);
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .search-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .search-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-input-wrap .input {
+      padding-right: 68px;
+      min-height: 40px;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 6px;
+      padding: 4px 10px;
+      border-radius: var(--r-sm);
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+    }
 
     .chips-wrap {
       display: flex;
@@ -968,13 +1030,217 @@
     const DB_NAME = 'ringgit_ledger_v2_db';
     const LS_KEY = 'ringgit_ledger_v2_state';
 
+    const DEFAULT_SOURCES = ['MAE', 'TnG eWallet', 'GXBank', 'Credit Card', 'Cash'];
+    const TRANSFER_CATEGORIES = ['eWallet Reload', 'Account Transfer', 'Credit Card Payment', 'Cash Withdrawal'];
+
     function uid(prefix) {
       return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
     }
 
+    function round2(val) {
+      const n = Number(val) || 0;
+      return Math.round((n + Number.EPSILON) * 100) / 100;
+    }
+
+    function localDateStr(now = new Date()) {
+      return (
+        now.getFullYear() +
+        '-' +
+        String(now.getMonth() + 1).padStart(2, '0') +
+        '-' +
+        String(now.getDate()).padStart(2, '0')
+      );
+    }
+
+    function normalizeSourceName(raw) {
+      const s = String(raw ?? '').trim().replace(/\s+/g, ' ');
+      if (!s) return '';
+      const low = s.toLowerCase();
+      if (low === 'mae' || low === 'maybank' || low === 'maybank2u' || low === 'm2u') return 'MAE';
+      if (low === 'tng' || low === 'tng ewallet' || low === 'tngd' || low === "touch 'n go" || low === 'touch n go' || low === "touch 'n go ewallet" || low === 'touch n go ewallet') return 'TnG eWallet';
+      if (low === 'gxbank' || low === 'gx bank' || low === 'gx') return 'GXBank';
+      if (low === 'credit card' || low === 'cc' || low === 'card' || low === 'visa' || low === 'mastercard') return 'Credit Card';
+      if (low === 'cash') return 'Cash';
+      if (low === 'cimb' || low === 'cimb octo' || low === 'octo') return 'CIMB';
+      if (low === 'rhb' || low === 'rhb bank') return 'RHB';
+      if (low === 'duitnow' || low === 'duitnow qr') return 'DuitNow';
+      return s.slice(0, 32);
+    }
+
+    function getAllSources(store, extra = []) {
+      const seen = new Set();
+      const out = [];
+      const push = (v) => {
+        const clean = String(v ?? '').trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(clean);
+      };
+      DEFAULT_SOURCES.forEach(push);
+      if (Array.isArray(store?.settings?.customSources)) {
+        store.settings.customSources.forEach(push);
+      }
+      if (Array.isArray(store?.transactions)) {
+        for (const t of store.transactions) {
+          push(t.source);
+          if (t.toSource) push(t.toSource);
+        }
+      }
+      if (Array.isArray(store?.commitments)) {
+        for (const c of store.commitments) push(c.source);
+      }
+      extra.forEach(push);
+      return out;
+    }
+
+    function registerCustomSource(store, src) {
+      const clean = String(src ?? '').trim();
+      if (!clean) return;
+      const allDefaults = DEFAULT_SOURCES.map((d) => d.toLowerCase());
+      if (allDefaults.includes(clean.toLowerCase())) return;
+      if (!Array.isArray(store.settings.customSources)) store.settings.customSources = [];
+      if (!store.settings.customSources.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+        store.settings.customSources.push(clean);
+      }
+    }
+
+    function reconcileVaultLedgers(store) {
+      if (!Array.isArray(store.vaults)) store.vaults = [];
+      if (!Array.isArray(store.vaultLedger)) store.vaultLedger = [];
+      const validIds = new Set(store.vaults.map((v) => v.id));
+
+      // Purge ledger entries referencing deleted vaults
+      store.vaultLedger = store.vaultLedger.filter(
+        (e) => e && validIds.has(e.vaultId) && Number.isFinite(Number(e.amount)) && Number(e.amount) !== 0
+      );
+
+      // Clear orphaned linkedVaultId / vaultLedgerId on commitments and transactions
+      const validLedgerIds = new Set(store.vaultLedger.map((e) => e.id));
+      if (Array.isArray(store.commitments)) {
+        for (const c of store.commitments) {
+          if (c.linkedVaultId && !validIds.has(c.linkedVaultId)) {
+            c.linkedVaultId = '';
+            c.vaultLedgerId = null;
+          } else if (c.vaultLedgerId && !validLedgerIds.has(c.vaultLedgerId)) {
+            c.vaultLedgerId = null;
+          }
+        }
+      }
+      if (Array.isArray(store.transactions)) {
+        for (const t of store.transactions) {
+          if (t.linkedVaultId && !validIds.has(t.linkedVaultId)) {
+            t.linkedVaultId = '';
+            t.vaultLedgerId = null;
+          } else if (t.vaultLedgerId && !validLedgerIds.has(t.vaultLedgerId)) {
+            t.vaultLedgerId = null;
+          }
+        }
+      }
+
+      // Ensure sum(vaultLedger for v.id) === v.currentBalance for every vault
+      const nowIso = new Date().toISOString();
+      for (const v of store.vaults) {
+        v.currentBalance = round2(Number(v.currentBalance) || 0);
+        v.targetAmount = Math.max(0, round2(Number(v.targetAmount) || 0));
+        const ledgerSum = round2(
+          store.vaultLedger
+            .filter((e) => e.vaultId === v.id)
+            .reduce((acc, e) => acc + (Number(e.amount) || 0), 0)
+        );
+        const diff = round2(v.currentBalance - ledgerSum);
+        if (Math.abs(diff) >= 0.01) {
+          store.vaultLedger.push({
+            id: uid('vlg'),
+            vaultId: v.id,
+            amount: diff,
+            type: 'reconcile',
+            note: 'Balance reconciliation',
+            createdAt: v.createdAt || nowIso,
+          });
+        }
+      }
+    }
+
+    function normalizeStore(raw) {
+      const fallback = createDefaultStore(false);
+      if (!raw || typeof raw !== 'object') return fallback;
+
+      const store = {
+        isDemoSeeded: Boolean(raw.isDemoSeeded),
+        userSavedOnce: Boolean(raw.userSavedOnce),
+        updatedAt: raw.updatedAt || null,
+        settings: {
+          currency: String(raw.settings?.currency || 'RM').trim() || 'RM',
+          ratios: {
+            needs: Number(raw.settings?.ratios?.needs ?? 50),
+            wants: Number(raw.settings?.ratios?.wants ?? 30),
+            savings: Number(raw.settings?.ratios?.savings ?? 20),
+          },
+          theme: raw.settings?.theme === 'dark' ? 'dark' : 'light',
+          autoCopyCommitments: raw.settings?.autoCopyCommitments !== false,
+          customSources: Array.isArray(raw.settings?.customSources) ? raw.settings.customSources.filter(Boolean) : [],
+        },
+        months: raw.months && typeof raw.months === 'object' ? raw.months : {},
+        commitments: Array.isArray(raw.commitments) ? raw.commitments : [],
+        transactions: Array.isArray(raw.transactions) ? raw.transactions : [],
+        vaults: Array.isArray(raw.vaults) ? raw.vaults : fallback.vaults,
+        vaultLedger: Array.isArray(raw.vaultLedger) ? raw.vaultLedger : [],
+      };
+
+      store.commitments = store.commitments.map((c) => ({
+        ...c,
+        id: c.id || uid('cmt'),
+        monthKey: String(c.monthKey || currentYm()),
+        name: String(c.name || 'Commitment').trim(),
+        amount: round2(Math.max(0, Number(c.amount) || 0)),
+        bucket: ['needs', 'wants', 'savings'].includes(c.bucket) ? c.bucket : 'needs',
+        source: normalizeSourceName(c.source || ''),
+        dueDay: Math.min(31, Math.max(1, Number(c.dueDay) || 1)),
+        isPaid: Boolean(c.isPaid),
+        isRecurring: c.isRecurring !== false,
+        linkedVaultId: c.bucket === 'savings' && c.linkedVaultId ? String(c.linkedVaultId) : '',
+        vaultLedgerId: c.vaultLedgerId || null,
+        createdAt: c.createdAt || new Date().toISOString(),
+      }));
+
+      store.transactions = store.transactions.map((t) => {
+        const isTransfer = t.type === 'transfer' || t.bucket === 'transfer';
+        const dateStr = String(t.date || localDateStr()).slice(0, 10);
+        const bucket = isTransfer
+          ? 'transfer'
+          : ['needs', 'wants', 'savings'].includes(t.bucket)
+            ? t.bucket
+            : 'wants';
+        const src = normalizeSourceName(t.source || '') || 'MAE';
+        const toSrc = isTransfer ? normalizeSourceName(t.toSource || '') || 'TnG eWallet' : '';
+        return {
+          ...t,
+          id: t.id || uid('txn'),
+          type: isTransfer ? 'transfer' : 'expense',
+          monthKey: String(t.monthKey || dateStr.slice(0, 7)),
+          date: dateStr,
+          amount: round2(Math.max(0, Number(t.amount) || 0)),
+          category: String(t.category || (isTransfer ? 'eWallet Reload' : 'Other')).trim(),
+          bucket,
+          source: src,
+          toSource: toSrc,
+          note: String(t.note || '').trim(),
+          linkedVaultId: !isTransfer && bucket === 'savings' && t.linkedVaultId ? String(t.linkedVaultId) : '',
+          vaultLedgerId: !isTransfer ? t.vaultLedgerId || null : null,
+          isSweep: Boolean(!isTransfer && t.isSweep),
+          createdAt: t.createdAt || new Date().toISOString(),
+        };
+      });
+
+      reconcileVaultLedgers(store);
+      return store;
+    }
+
     function buildSampleMonth(monthKey, vaults) {
       const now = new Date();
-      const curYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const curYm = currentYm(now);
       const d1 = monthKey === curYm ? monthKey + '-' + String(Math.max(1, now.getDate() - 1)).padStart(2, '0') : monthKey + '-02';
       const d2 = monthKey === curYm ? monthKey + '-' + String(now.getDate()).padStart(2, '0') : monthKey + '-03';
 
@@ -991,32 +1257,34 @@
           createdAt: now.toISOString(),
         },
         commitments: [
-          { id: uid('cmt'), monthKey, name: 'House / Room Rent', amount: 750, bucket: 'needs', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Car Loan Instalment', amount: 580, bucket: 'needs', dueDay: 5, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Parents Allowance', amount: 350, bucket: 'needs', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Medical & Life Takaful', amount: 180, bucket: 'needs', dueDay: 10, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Mobile & Home Fibre', amount: 129, bucket: 'needs', dueDay: 15, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Gym & Streaming', amount: 115, bucket: 'wants', dueDay: 12, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Emergency Fund Auto-Save', amount: 500, bucket: 'savings', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: vEmerg, vaultLedgerId: 'seed_1', createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'ASB Monthly Transfer', amount: 360, bucket: 'savings', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vAsb, vaultLedgerId: 'seed_2', createdAt: now.toISOString() },
-          { id: uid('cmt'), monthKey, name: 'Road Tax & Service Fund', amount: 100, bucket: 'savings', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vCar, vaultLedgerId: 'seed_3', createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'House / Room Rent', amount: 750, bucket: 'needs', source: 'MAE', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Car Loan Instalment', amount: 580, bucket: 'needs', source: 'MAE', dueDay: 5, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Parents Allowance', amount: 350, bucket: 'needs', source: 'MAE', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Medical & Life Takaful', amount: 180, bucket: 'needs', source: 'Credit Card', dueDay: 10, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Mobile & Home Fibre', amount: 129, bucket: 'needs', source: 'Credit Card', dueDay: 15, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Gym & Streaming', amount: 115, bucket: 'wants', source: 'Credit Card', dueDay: 12, isPaid: false, isRecurring: true, linkedVaultId: '', vaultLedgerId: null, createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Emergency Fund Auto-Save', amount: 500, bucket: 'savings', source: 'GXBank', dueDay: 1, isPaid: true, isRecurring: true, linkedVaultId: vEmerg, vaultLedgerId: 'seed_1', createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'ASB Monthly Transfer', amount: 360, bucket: 'savings', source: 'MAE', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vAsb, vaultLedgerId: 'seed_2', createdAt: now.toISOString() },
+          { id: uid('cmt'), monthKey, name: 'Road Tax & Service Fund', amount: 100, bucket: 'savings', source: 'GXBank', dueDay: 2, isPaid: true, isRecurring: true, linkedVaultId: vCar, vaultLedgerId: 'seed_3', createdAt: now.toISOString() },
         ],
         transactions: [
-          { id: uid('txn'), monthKey, date: d1, amount: 85.00, category: 'Petrol & Toll', bucket: 'needs', note: 'RON95 + Touch n Go reload', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
-          { id: uid('txn'), monthKey, date: d1, amount: 112.40, category: 'Groceries', bucket: 'needs', note: 'Weekly groceries', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
-          { id: uid('txn'), monthKey, date: d2, amount: 16.50, category: 'Workday Meals', bucket: 'needs', note: 'Lunch & teh o ais', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
-          { id: uid('txn'), monthKey, date: d2, amount: 34.90, category: 'Dining & Cafe', bucket: 'wants', note: 'Evening coffee & pastry', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), type: 'transfer', monthKey, date: d1, amount: 100.00, category: 'eWallet Reload', bucket: 'transfer', source: 'MAE', toSource: 'TnG eWallet', note: 'Reload Touch n Go eWallet', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), type: 'expense', monthKey, date: d1, amount: 85.00, category: 'Petrol & Toll', bucket: 'needs', source: 'TnG eWallet', toSource: '', note: 'RON95 + RFID toll', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), type: 'expense', monthKey, date: d1, amount: 112.40, category: 'Groceries', bucket: 'needs', source: 'Credit Card', toSource: '', note: 'Weekly groceries', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), type: 'expense', monthKey, date: d2, amount: 16.50, category: 'Workday Meals', bucket: 'needs', source: 'MAE', toSource: '', note: 'Lunch & teh o ais (DuitNow QR)', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
+          { id: uid('txn'), type: 'expense', monthKey, date: d2, amount: 34.90, category: 'Dining & Cafe', bucket: 'wants', source: 'GXBank', toSource: '', note: 'Evening coffee & pastry', linkedVaultId: '', vaultLedgerId: null, isSweep: false, createdAt: now.toISOString() },
         ],
       };
     }
 
     function createDefaultStore(withDemo = true) {
       const now = new Date();
-      const curYm = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const nowIso = now.toISOString();
+      const curYm = currentYm(now);
       const vaults = [
-        { id: 'vault_emergency', name: 'Emergency Fund (6 Months)', targetAmount: 18000, currentBalance: withDemo ? 4700 : 0, createdAt: now.toISOString() },
-        { id: 'vault_investments', name: 'ASB / Investments', targetAmount: 15000, currentBalance: withDemo ? 6860 : 0, createdAt: now.toISOString() },
-        { id: 'vault_car', name: 'Road Tax, Insurance & Service', targetAmount: 2400, currentBalance: withDemo ? 900 : 0, createdAt: now.toISOString() },
+        { id: 'vault_emergency', name: 'Emergency Fund (6 Months)', targetAmount: 18000, currentBalance: withDemo ? 4700 : 0, createdAt: nowIso },
+        { id: 'vault_investments', name: 'ASB / Investments', targetAmount: 15000, currentBalance: withDemo ? 6860 : 0, createdAt: nowIso },
+        { id: 'vault_car', name: 'Road Tax, Insurance & Service', targetAmount: 2400, currentBalance: withDemo ? 900 : 0, createdAt: nowIso },
       ];
 
       const base = {
@@ -1026,6 +1294,7 @@
           ratios: { needs: 50, wants: 30, savings: 20 },
           theme: 'light',
           autoCopyCommitments: true,
+          customSources: [],
         },
         months: {},
         commitments: [],
@@ -1033,9 +1302,12 @@
         vaults,
         vaultLedger: withDemo
           ? [
-              { id: 'seed_1', vaultId: 'vault_emergency', amount: 500 },
-              { id: 'seed_2', vaultId: 'vault_investments', amount: 360 },
-              { id: 'seed_3', vaultId: 'vault_car', amount: 100 },
+              { id: 'seed_init_1', vaultId: 'vault_emergency', amount: 4200, type: 'init', note: 'Opening balance', createdAt: nowIso },
+              { id: 'seed_1', vaultId: 'vault_emergency', amount: 500, type: 'deposit', note: 'Emergency Fund Auto-Save', createdAt: nowIso },
+              { id: 'seed_init_2', vaultId: 'vault_investments', amount: 6500, type: 'init', note: 'Opening balance', createdAt: nowIso },
+              { id: 'seed_2', vaultId: 'vault_investments', amount: 360, type: 'deposit', note: 'ASB Monthly Transfer', createdAt: nowIso },
+              { id: 'seed_init_3', vaultId: 'vault_car', amount: 800, type: 'init', note: 'Opening balance', createdAt: nowIso },
+              { id: 'seed_3', vaultId: 'vault_car', amount: 100, type: 'deposit', note: 'Road Tax & Service Fund', createdAt: nowIso },
             ]
           : [],
       };
@@ -1114,19 +1386,17 @@
         else if (lsOk) mode = 'LocalStorage';
         else mode = 'Session Memory';
 
-        // Choose the most recently updated valid user store across both engines
         const candidates = [idbData, lsData].filter((d) => d && typeof d === 'object' && d.months);
         if (candidates.length > 0) {
           candidates.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
           const chosen = candidates[0];
-          // If it was only auto-seeded demo data with no user saves yet, start clean at RM 0 for personal use
           if (chosen.isDemoSeeded && !chosen.userSavedOnce) {
             mem = createDefaultStore(false);
             await save(mem, false);
             return mem;
           }
-          mem = chosen;
-          lastSavedIso = chosen.updatedAt || null;
+          mem = normalizeStore(chosen);
+          lastSavedIso = mem.updatedAt || null;
           return mem;
         }
 
@@ -1179,12 +1449,13 @@
     })();
 
     /* =========================================================================
-       3. Categories & Financial Calculation Engine
+       3. Categories, Receipt Parser & Financial Calculation Engine
        ========================================================================= */
     const CATEGORIES = {
       needs: ['Petrol & Toll', 'Groceries', 'Workday Meals', 'Utilities & Bills', 'Transport & Parking', 'Medical & Pharmacy', 'Home Essentials'],
       wants: ['Dining & Cafe', 'Shopping', 'Movies & Leisure', 'Hobbies & Sports', 'Travel & Staycation', 'Subscriptions', 'Gifts & Treats'],
       savings: ['Extra Savings Transfer', 'ASB / Investment Top-Up', 'Sinking Fund Deposit', 'Month-End Surplus Sweep'],
+      transfer: TRANSFER_CATEGORIES,
     };
 
     const CMT_PRESETS = {
@@ -1246,7 +1517,10 @@
     }
 
     function bName(b) {
-      return b === 'needs' ? 'Needs' : b === 'wants' ? 'Wants' : 'Savings';
+      if (b === 'needs') return 'Needs';
+      if (b === 'wants') return 'Wants';
+      if (b === 'transfer') return 'Transfer';
+      return 'Savings';
     }
 
     function ord(n) {
@@ -1259,10 +1533,293 @@
     }
 
     function prettyDate(dateStr, now = new Date()) {
-      const tStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      const tStr = localDateStr(now);
       const [y, m, d] = dateStr.split('-').map(Number);
       const lbl = new Date(y, m - 1, d).toLocaleDateString('en-MY', { weekday: 'short', day: 'numeric', month: 'short' });
       return dateStr === tStr ? 'Today · ' + lbl : lbl;
+    }
+
+    function csvCell(val) {
+      const str = String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+      if (/[",]/.test(str)) {
+        return '"' + str.replace(/"/g, '""') + '"';
+      }
+      return str;
+    }
+
+    function buildCsvExport(store, ym) {
+      const s = calculateSummary(store, ym);
+      const header = [
+        'Type',
+        'Month',
+        'Date',
+        'Name/Category',
+        'Bucket',
+        'Source',
+        'Amount (' + s.currency + ')',
+        'Status/Note',
+      ];
+      const rows = [header];
+      for (const c of s.commitments) {
+        rows.push([
+          'Commitment',
+          c.monthKey,
+          c.monthKey + '-' + String(c.dueDay || 1).padStart(2, '0'),
+          c.name,
+          c.bucket.toUpperCase(),
+          c.source || '',
+          Number(c.amount).toFixed(2),
+          c.isPaid ? 'Paid' : 'Unpaid',
+        ]);
+      }
+      for (const x of s.transactions) {
+        const isTransfer = x.type === 'transfer' || x.bucket === 'transfer';
+        const srcLabel = isTransfer
+          ? `${x.source || 'MAE'} -> ${x.toSource || 'TnG eWallet'}`
+          : x.source || '';
+        rows.push([
+          isTransfer ? 'Transfer' : 'Expense',
+          x.monthKey,
+          x.date,
+          x.category,
+          isTransfer ? 'TRANSFER' : x.bucket.toUpperCase(),
+          srcLabel,
+          Number(x.amount).toFixed(2),
+          x.note || '',
+        ]);
+      }
+      return rows.map((r) => r.map(csvCell).join(',')).join('\n');
+    }
+
+    /* Deterministic Malaysian Bank / eWallet Receipt & Alert Parser */
+    function parseReceiptText(rawText, now = new Date()) {
+      const text = String(rawText ?? '').trim();
+      if (!text) return null;
+      const flat = text.replace(/\s+/g, ' ').trim();
+
+      // 1. Extract RM / MYR amounts, scoring transaction amounts above balances/fees/limits
+      const amtRegex = /(?:RM|MYR)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)/gi;
+      const candidates = [];
+      let m;
+      while ((m = amtRegex.exec(flat)) !== null) {
+        const val = round2(Number(m[1].replace(/,/g, '')));
+        if (!Number.isFinite(val) || val < 0) continue;
+        const before = flat.slice(Math.max(0, m.index - 28), m.index).toLowerCase();
+        const after = flat.slice(m.index + m[0].length, Math.min(flat.length, m.index + m[0].length + 20)).toLowerCase();
+
+        let score = 10;
+        if (val === 0) score -= 50;
+        if (/(?:avail(?:able)?\s*bal|wallet\s*bal|ending\s*bal|\bbal(?:ance)?\b|limit|fee|charge|cashback|reward)\s*[:=-]?\s*$/i.test(before)) {
+          score -= 40;
+        }
+        if (/(?:paid|spent|amount|total|payment(?:\s+of)?|transfer(?:red)?(?:\s+of)?|reload(?:ed)?(?:\s+of)?|top[\s-]?up(?:\s+of)?|debited|purchase(?:\s+of)?|deducted)\s*[:=-]?\s*$/i.test(before)) {
+          score += 25;
+        }
+        if (/^\s*(?:was\s+(?:spent|paid|debited|transferred)|spent|paid|to\b|at\b)/i.test(after)) {
+          score += 18;
+        }
+        candidates.push({ val, score, idx: m.index });
+      }
+      candidates.sort((a, b) => b.score - a.score || a.idx - b.idx);
+      const bestAmt = candidates.find((c) => c.val > 0);
+      const amount = bestAmt ? bestAmt.val : null;
+
+      // 2. Extract Date (ISO YYYY-MM-DD, Malaysian DD/MM/YYYY, or "07 Dec 2026")
+      const MONTHS = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+        may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8,
+        sep: 9, sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+      };
+      function validYmd(y, mo, d) {
+        const yr = y < 100 ? 2000 + y : y;
+        if (yr < 2000 || yr > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+        const maxD = new Date(yr, mo, 0).getDate();
+        if (d > maxD) return null;
+        return `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      let parsedDate = null;
+      const isoMatch = flat.match(/\b(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])\b/);
+      if (isoMatch) {
+        parsedDate = validYmd(Number(isoMatch[1]), Number(isoMatch[2]), Number(isoMatch[3]));
+      }
+      if (!parsedDate) {
+        const dMonY = flat.match(/\b(0?[1-9]|[12]\d|3[01])[\s/-]+(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:[\s,/-]+(20\d{2}|\d{2}))?\b/i);
+        if (dMonY) {
+          const d = Number(dMonY[1]);
+          const mo = MONTHS[dMonY[2].toLowerCase()];
+          const yr = dMonY[3] ? Number(dMonY[3]) : now.getFullYear();
+          parsedDate = validYmd(yr, mo, d);
+        }
+      }
+      if (!parsedDate) {
+        const monDY = flat.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(0?[1-9]|[12]\d|3[01])(?:,?\s+(20\d{2}|\d{2}))?\b/i);
+        if (monDY) {
+          const mo = MONTHS[monDY[1].toLowerCase()];
+          const d = Number(monDY[2]);
+          const yr = monDY[3] ? Number(monDY[3]) : now.getFullYear();
+          parsedDate = validYmd(yr, mo, d);
+        }
+      }
+      if (!parsedDate) {
+        const dmyMatch = flat.match(/\b(0?[1-9]|[12]\d|3[01])[/-](0?[1-9]|1[0-2])[/-](20\d{2}|\d{2})\b/);
+        if (dmyMatch) {
+          parsedDate = validYmd(Number(dmyMatch[3]), Number(dmyMatch[2]), Number(dmyMatch[1]));
+        }
+      }
+      const hasExplicitDate = Boolean(parsedDate);
+      const date = parsedDate || localDateStr(now);
+
+      // 3. Detect Payment Sources & Potential Reload / Transfer Mode
+      const SOURCE_PATTERNS = [
+        { label: 'MAE', re: /\b(?:MAE|Maybank2u|Maybank|M2U)\b/i },
+        { label: 'TnG eWallet', re: /\b(?:TnG\s*eWallet|Touch\s*'?n\s*Go(?:\s*eWallet)?|TNGD|TnG)\b/i },
+        { label: 'GXBank', re: /\b(?:GXBank|GX\s*Bank|GX\s*Card|GX\s*Account)\b/i },
+        { label: 'CIMB', re: /\b(?:CIMB\s*OCTO|CIMB|OCTO)\b/i },
+        { label: 'RHB', re: /\b(?:RHB\s*Now|RHB)\b/i },
+        { label: 'Credit Card', re: /\b(?:Credit\s*Card|Visa|Mastercard|Amex)\b/i },
+        { label: 'Cash', re: /\bCash\b/i },
+        { label: 'DuitNow', re: /\bDuitNow(?:\s*QR)?\b/i },
+      ];
+
+      const matchedSources = [];
+      for (const sp of SOURCE_PATTERNS) {
+        const hit = sp.re.exec(flat);
+        if (hit) matchedSources.push({ label: sp.label, idx: hit.index });
+      }
+      matchedSources.sort((a, b) => a.idx - b.idx);
+
+      // Prefer concrete bank/e-wallet over generic "DuitNow" payment rail when both appear
+      const concreteSources = matchedSources.filter((s) => s.label !== 'DuitNow');
+      const orderedSources = concreteSources.length > 0 ? concreteSources : matchedSources;
+
+      const isReloadText = /\b(?:e-?wallet\s*reload|wallet\s*reload|reload(?:ed)?\b|top[\s-]?up(?:ped)?\b)\b/i.test(flat);
+      let mode = isReloadText ? 'transfer' : 'expense';
+      let source = orderedSources[0] ? orderedSources[0].label : 'MAE';
+      let toSource = '';
+
+      // Explicit "from <source>" / "to <source>" extraction for reload/transfer messages
+      if (mode === 'transfer') {
+        for (const sp of SOURCE_PATTERNS) {
+          if (sp.label === 'DuitNow') continue;
+          const toHit = new RegExp('\\b(?:to|into)\\s+(?:your\\s+)?' + sp.re.source, 'i').test(flat);
+          const fromHit = new RegExp('\\b(?:from|via)\\s+(?:your\\s+)?' + sp.re.source, 'i').test(flat);
+          if (toHit) toSource = sp.label;
+          if (fromHit) source = sp.label;
+        }
+        if (!toSource) {
+          const second = orderedSources.find((s) => s.label !== source);
+          if (second) {
+            toSource = second.label;
+          } else if (source === 'TnG eWallet') {
+            toSource = 'TnG eWallet';
+            source = 'MAE';
+          } else {
+            toSource = 'TnG eWallet';
+          }
+        }
+        if (toSource === source) {
+          source = toSource === 'MAE' ? 'GXBank' : 'MAE';
+        }
+      }
+
+      // 4. Extract Merchant / Recipient Name
+      let merchant = '';
+      const linePatterns = [
+        /(?:Merchant(?:\s*Name)?|Recipient(?:\s*Name)?|Payee|Beneficiary|Paid\s*To|Transfer(?:red)?\s*To)\s*[:=-]\s*([^\n\r;|]+)/i,
+      ];
+      for (const lp of linePatterns) {
+        const hm = text.match(lp);
+        if (hm && hm[1]) {
+          merchant = hm[1].trim();
+          break;
+        }
+      }
+
+      if (!merchant) {
+        const inlinePatterns = [
+          /(?:paid|payment\s+of|spent|transferred|transfer\s+of|debited|purchase\s+at)\s+(?:(?:RM|MYR)\s*[0-9,.]+\s+)?(?:to|at|for)\s+([A-Za-z0-9&'*.,()/ -]{2,65})/i,
+          /(?:RM|MYR)\s*[0-9,.]+\s+(?:was\s+)?(?:paid|spent|transferred|debited)\s+(?:to|at|on|for)\s+([A-Za-z0-9&'*.,()/ -]{2,65})/i,
+          /\b(?:at|to)\s+([A-Z0-9][A-Z0-9&'*.,()/ -]{2,50})(?=\s+(?:on|via|ref|bal|avail|date)\b|[.,;]|$)/,
+        ];
+        for (const ip of inlinePatterns) {
+          const hm = flat.match(ip);
+          if (hm && hm[1]) {
+            merchant = hm[1].trim();
+            break;
+          }
+        }
+      }
+
+      if (merchant) {
+        merchant = merchant
+          .replace(/\s+on\s+(?=\d|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b.*$/i, '')
+          .replace(/\s+via\s+(?:DuitNow|FPX|QR|MAE|Maybank|TnG|Touch|GXBank|CIMB|RHB|Card)\b.*$/i, '')
+          .replace(/\s+(?:ref(?:erence)?(?:\s*(?:no|id|#|:))|avail(?:able)?\s*bal(?:ance)?|wallet\s*bal(?:ance)?|bal(?:ance)?\s*[:=-]|date\s*[:&]|time\s*:|fee\s*:|status\s*:).*$/i, '')
+          .replace(/\s+\d{1,2}[/-]\d{1,2}[/-]\d{2,4}.*$/, '')
+          .replace(/\s+20\d{2}-\d{2}-\d{2}.*$/, '')
+          .replace(/[.,;:\s-]+$/, '')
+          .trim()
+          .slice(0, 72);
+      }
+
+      // 5. Infer Bucket & Category deterministically from merchant / text
+      let bucket = mode === 'transfer' ? 'transfer' : 'wants';
+      let category = mode === 'transfer' ? 'eWallet Reload' : 'Dining & Cafe';
+
+      if (mode !== 'transfer') {
+        const probe = (merchant + ' ' + flat).toLowerCase();
+        if (/\b(?:petronas|shell|caltex|petron|bhp|ron95|ron97|diesel|rfid|smarttag|plus\s*highway|toll|touch\s*n\s*go\s*toll|duke|ldp)\b/.test(probe)) {
+          bucket = 'needs';
+          category = 'Petrol & Toll';
+        } else if (/\b(?:jaya\s*grocer|village\s*grocer|99\s*speedmart|lotus'?s?|mydin|econsave|giant|aeon\s*big|kk\s*super\s*mart|grocer(?:y|ies)|supermarket|pasar)\b/.test(probe)) {
+          bucket = 'needs';
+          category = 'Groceries';
+        } else if (/\b(?:tnb|tenaga|air\s*selangor|syabas|indah\s*water|unifi|tm\s*bill|maxis|celcom|digi|yes\s*5g|time\s*fibre|electric|water\s*bill)\b/.test(probe)) {
+          bucket = 'needs';
+          category = 'Utilities & Bills';
+        } else if (/\b(?:klinik|clinic|hospital|pharmacy|farmasi|guardian|watsons|caring|big\s*pharmacy|medical|dental)\b/.test(probe)) {
+          bucket = 'needs';
+          category = 'Medical & Pharmacy';
+        } else if (/\b(?:rapidkl|mrt|lrt|monorail|ktm|prasarana|parking|parkir|dbkl|grabcar|airasia\s*ride)\b/.test(probe)) {
+          bucket = 'needs';
+          category = 'Transport & Parking';
+        } else if (/\b(?:asb|amanah\s*saham|tabung\s*haji|stashaway|versa|wahed|kwsp|epf)\b/.test(probe)) {
+          bucket = 'savings';
+          category = 'ASB / Investment Top-Up';
+        } else if (/\b(?:netflix|spotify|youtube|icloud|apple\.com\/bill|google\s*play|chatgpt|disney|prime\s*video)\b/.test(probe)) {
+          bucket = 'wants';
+          category = 'Subscriptions';
+        } else if (/\b(?:tgv|gsc|cinema|movie|karaoke|bowling)\b/.test(probe)) {
+          bucket = 'wants';
+          category = 'Movies & Leisure';
+        } else if (/\b(?:shopee|lazada|uniqlo|ikea|mr\.?\s*d\.?i\.?y|zalora|tiktok\s*shop|decathlon|daiso|muji)\b/.test(probe)) {
+          bucket = 'wants';
+          category = 'Shopping';
+        } else if (/\b(?:zus|starbucks|kopi|coffee|cafe|tealive|chagee|familymart|pelita|mamak|restoran|nasi|mcd|mcdonald|kfc|grabfood|foodpanda|bakery|bistro|kitchen|dining)\b/.test(probe)) {
+          bucket = 'wants';
+          category = 'Dining & Cafe';
+        }
+      }
+
+      const note =
+        mode === 'transfer'
+          ? merchant || `Reload ${toSource}`
+          : merchant || (matchedSources.some((s) => s.label === 'DuitNow') ? 'DuitNow Payment' : '');
+
+      return {
+        mode,
+        amount,
+        date,
+        hasExplicitDate,
+        source,
+        toSource,
+        merchant,
+        note,
+        bucket,
+        category,
+        matchedSources: matchedSources.map((s) => s.label),
+      };
     }
 
     function calculateSummary(store, ym, now = new Date()) {
@@ -1272,10 +1829,10 @@
 
       const nettSalary = Math.max(0, Number(month.nettSalary) || 0);
       const extraIncome = Math.max(0, Number(month.extraIncome) || 0);
-      const totalIncome = Number((nettSalary + extraIncome).toFixed(2));
+      const totalIncome = round2(nettSalary + extraIncome);
       const ratios = month.ratios || settings.ratios;
       const cal = calendarInfo(ym, now);
-      const todayStr = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      const todayStr = localDateStr(now);
 
       const commitments = store.commitments
         .filter((c) => c.monthKey === ym)
@@ -1283,20 +1840,23 @@
 
       const transactions = store.transactions
         .filter((t) => t.monthKey === ym)
-        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+        .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+      const expenseTransactions = transactions.filter((t) => t.type !== 'transfer' && t.bucket !== 'transfer');
+      const transferTransactions = transactions.filter((t) => t.type === 'transfer' || t.bucket === 'transfer');
 
       const buckets = {};
       for (const k of ['needs', 'wants', 'savings']) {
         const ratio = Number(ratios[k]) || 0;
-        const target = Number(((totalIncome * ratio) / 100).toFixed(2));
+        const target = round2((totalIncome * ratio) / 100);
         const cmts = commitments.filter((c) => c.bucket === k);
-        const txns = transactions.filter((t) => t.bucket === k);
+        const txns = expenseTransactions.filter((t) => t.bucket === k);
 
-        const fixedTotal = Number(cmts.reduce((s, c) => s + (Number(c.amount) || 0), 0).toFixed(2));
-        const fixedPaid = Number(cmts.filter((c) => c.isPaid).reduce((s, c) => s + (Number(c.amount) || 0), 0).toFixed(2));
-        const varTotal = Number(txns.reduce((s, t) => s + (Number(t.amount) || 0), 0).toFixed(2));
-        const used = Number((fixedTotal + varTotal).toFixed(2));
-        const rem = Number((target - used).toFixed(2));
+        const fixedTotal = round2(cmts.reduce((s, c) => s + (Number(c.amount) || 0), 0));
+        const fixedPaid = round2(cmts.filter((c) => c.isPaid).reduce((s, c) => s + (Number(c.amount) || 0), 0));
+        const varTotal = round2(txns.reduce((s, t) => s + (Number(t.amount) || 0), 0));
+        const used = round2(fixedTotal + varTotal);
+        const rem = round2(target - used);
 
         const fixedPct = target > 0 ? Math.min(100, (fixedTotal / target) * 100) : 0;
         const varPct = target > 0 ? Math.max(0, Math.min(100 - fixedPct, (varTotal / target) * 100)) : 0;
@@ -1318,34 +1878,85 @@
         };
       }
 
-      const totalCommitments = Number((buckets.needs.fixedTotal + buckets.wants.fixedTotal + buckets.savings.fixedTotal).toFixed(2));
-      const paidCommitmentsAmount = Number((buckets.needs.fixedPaid + buckets.wants.fixedPaid + buckets.savings.fixedPaid).toFixed(2));
-      const unpaidCommitmentsAmount = Number((totalCommitments - paidCommitmentsAmount).toFixed(2));
+      const totalCommitments = round2(buckets.needs.fixedTotal + buckets.wants.fixedTotal + buckets.savings.fixedTotal);
+      const paidCommitmentsAmount = round2(buckets.needs.fixedPaid + buckets.wants.fixedPaid + buckets.savings.fixedPaid);
+      const unpaidCommitmentsAmount = round2(totalCommitments - paidCommitmentsAmount);
       const paidCount = commitments.filter((c) => c.isPaid).length;
 
-      const totalVar = Number((buckets.needs.varTotal + buckets.wants.varTotal + buckets.savings.varTotal).toFixed(2));
-      const dayPool = Number((totalIncome - totalCommitments).toFixed(2));
-      const cashLeft = Number((totalIncome - totalCommitments - totalVar).toFixed(2));
+      const totalVar = round2(buckets.needs.varTotal + buckets.wants.varTotal + buckets.savings.varTotal);
+      const dayPool = round2(totalIncome - totalCommitments);
+      const cashLeft = round2(totalIncome - totalCommitments - totalVar);
 
-      const wantsLeft = Math.max(0, Math.min(buckets.wants.rem, Math.max(0, cashLeft)));
-      const needsLeft = Math.max(0, Math.min(buckets.needs.rem, Math.max(0, cashLeft)));
-      const safePerDay = cal.remainingDays > 0 ? Number((wantsLeft / cal.remainingDays).toFixed(2)) : 0;
+      // Decoupled bucket remaining allowance: overspending in Needs does NOT falsely zero out Wants left
+      const wantsLeft = Math.max(0, buckets.wants.rem);
+      const needsLeft = Math.max(0, buckets.needs.rem);
+      const safePerDay = cal.remainingDays > 0 ? round2(wantsLeft / cal.remainingDays) : 0;
 
-      const spentToday = Number(
-        transactions
+      const spentToday = round2(
+        expenseTransactions
           .filter((t) => t.date === todayStr && t.bucket !== 'savings')
           .reduce((s, t) => s + (Number(t.amount) || 0), 0)
-          .toFixed(2)
+      );
+
+      const transferTotal = round2(
+        transferTransactions.reduce((s, t) => s + (Number(t.amount) || 0), 0)
       );
 
       const catMap = new Map();
-      for (const t of transactions) {
+      for (const t of expenseTransactions) {
         if (t.isSweep) continue;
         const key = t.bucket + '::' + t.category;
         const item = catMap.get(key) || { category: t.category, bucket: t.bucket, amount: 0, count: 0 };
-        item.amount = Number((item.amount + (Number(t.amount) || 0)).toFixed(2));
+        item.amount = round2(item.amount + (Number(t.amount) || 0));
         item.count += 1;
         catMap.set(key, item);
+      }
+
+      // Multi-app payment source breakdown (expenses + paid commitments + transfers in/out)
+      const srcMap = new Map();
+      const ensureSrc = (name) => {
+        const label = normalizeSourceName(name) || 'Unspecified';
+        if (!srcMap.has(label)) {
+          srcMap.set(label, {
+            source: label,
+            expenseTotal: 0,
+            commitmentPaidTotal: 0,
+            totalSpent: 0,
+            reloadIn: 0,
+            transferOut: 0,
+            netFlow: 0,
+            count: 0,
+          });
+        }
+        return srcMap.get(label);
+      };
+
+      for (const c of commitments) {
+        if (c.isPaid && c.source) {
+          const st = ensureSrc(c.source);
+          st.commitmentPaidTotal = round2(st.commitmentPaidTotal + (Number(c.amount) || 0));
+          st.totalSpent = round2(st.expenseTotal + st.commitmentPaidTotal);
+          st.count += 1;
+        }
+      }
+      for (const t of expenseTransactions) {
+        const st = ensureSrc(t.source || 'MAE');
+        st.expenseTotal = round2(st.expenseTotal + (Number(t.amount) || 0));
+        st.totalSpent = round2(st.expenseTotal + st.commitmentPaidTotal);
+        st.count += 1;
+      }
+      for (const tr of transferTransactions) {
+        const amt = Number(tr.amount) || 0;
+        const fromSt = ensureSrc(tr.source || 'MAE');
+        fromSt.transferOut = round2(fromSt.transferOut + amt);
+        fromSt.count += 1;
+        if (tr.toSource) {
+          const toSt = ensureSrc(tr.toSource);
+          toSt.reloadIn = round2(toSt.reloadIn + amt);
+        }
+      }
+      for (const st of srcMap.values()) {
+        st.netFlow = round2(st.totalSpent + st.transferOut - st.reloadIn);
       }
 
       const allocatedPct = totalIncome > 0 ? Math.min(100, ((totalCommitments + totalVar) / totalIncome) * 100) : 0;
@@ -1361,6 +1972,10 @@
         cal,
         commitments,
         transactions,
+        expenseTransactions,
+        transferTransactions,
+        transferTotal,
+        transferCount: transferTransactions.length,
         buckets,
         totalCommitments,
         paidCommitmentsAmount,
@@ -1376,11 +1991,12 @@
         allocatedPct,
         savingsRate,
         topCategories: Array.from(catMap.values()).sort((a, b) => b.amount - a.amount),
+        sourceStats: Array.from(srcMap.values()).sort((a, b) => b.totalSpent - a.totalSpent || b.reloadIn - a.reloadIn),
       };
     }
 
     /* =========================================================================
-       4. State Mutations & Month Rollover
+       4. State Mutations, Vault Ledger Integrity & Month Rollover
        ========================================================================= */
     async function ensureMonthReady(store, ym) {
       if (store.months[ym]) return { copied: 0, from: null };
@@ -1399,6 +2015,7 @@
       };
 
       let copied = 0;
+      const validVaultIds = new Set(store.vaults.map((v) => v.id));
       if (srcKey && store.settings.autoCopyCommitments !== false) {
         const recurring = store.commitments.filter((c) => c.monthKey === srcKey && c.isRecurring !== false);
         for (const c of recurring) {
@@ -1408,10 +2025,11 @@
             name: c.name,
             amount: Number(c.amount),
             bucket: c.bucket,
+            source: c.source || '',
             dueDay: c.dueDay || 1,
             isPaid: false,
             isRecurring: true,
-            linkedVaultId: c.linkedVaultId || '',
+            linkedVaultId: c.linkedVaultId && validVaultIds.has(c.linkedVaultId) ? c.linkedVaultId : '',
             vaultLedgerId: null,
             createdAt: now,
           });
@@ -1427,18 +2045,140 @@
       const i = store.vaultLedger.findIndex((x) => x.id === ledgerId);
       if (i === -1) return;
       const entry = store.vaultLedger[i];
-      const v = store.vaults.find((x) => x.id === entry.vaultId);
-      if (v) v.currentBalance = Math.max(0, Number((v.currentBalance - entry.amount).toFixed(2)));
       store.vaultLedger.splice(i, 1);
+      const v = store.vaults.find((x) => x.id === entry.vaultId);
+      if (v) {
+        const nextBal = round2(Number(v.currentBalance || 0) - Number(entry.amount || 0));
+        if (nextBal < 0) {
+          v.currentBalance = 0;
+          reconcileVaultLedgers(store);
+        } else {
+          v.currentBalance = nextBal;
+        }
+      }
     }
 
-    function addLedger(store, vaultId, amount) {
+    function addLedger(store, vaultId, amount, meta = {}) {
       const v = store.vaults.find((x) => x.id === vaultId);
-      if (!v || !amount) return null;
+      const delta = round2(Number(amount) || 0);
+      if (!v || delta === 0) return null;
+      const allowOverdraft = Boolean(meta.allowOverdraft);
+      const curBal = round2(Number(v.currentBalance || 0));
+      if (delta < 0 && Math.abs(delta) > curBal + 0.0001 && !allowOverdraft) {
+        return null;
+      }
       const id = uid('vlg');
-      v.currentBalance = Math.max(0, Number((Number(v.currentBalance || 0) + amount).toFixed(2)));
-      store.vaultLedger.push({ id, vaultId, amount });
+      v.currentBalance = round2(curBal + delta);
+      store.vaultLedger.push({
+        id,
+        vaultId,
+        amount: delta,
+        type: meta.type || (delta > 0 ? 'deposit' : 'withdraw'),
+        note: meta.note || '',
+        createdAt: new Date().toISOString(),
+      });
       return id;
+    }
+
+    async function adjustVaultBalance(store, vaultId, delta, options = {}) {
+      const v = store.vaults.find((x) => x.id === vaultId);
+      if (!v) return { ok: false, error: 'Vault not found' };
+      const amt = round2(Number(delta) || 0);
+      if (amt === 0) return { ok: false, error: 'Amount must be non-zero' };
+
+      const allowOverdraft = Boolean(options.allowOverdraft);
+      const curBal = round2(Number(v.currentBalance || 0));
+      if (amt < 0 && Math.abs(amt) > curBal + 0.0001 && !allowOverdraft) {
+        return {
+          ok: false,
+          error: `Withdrawal exceeds available vault balance (${money(curBal, store.settings?.currency || 'RM')})`,
+          maxWithdraw: curBal,
+        };
+      }
+
+      const ledgerId = addLedger(store, vaultId, amt, {
+        allowOverdraft,
+        type: amt > 0 ? 'deposit' : 'withdraw',
+        note: options.note || (amt > 0 ? 'Manual deposit' : 'Manual withdrawal'),
+      });
+      await dbAdapter.save(store);
+      return { ok: true, ledgerId, currentBalance: v.currentBalance };
+    }
+
+    async function saveVaultItem(store, data) {
+      const name = String(data.name || '').trim();
+      if (!name) return null;
+      const targetAmount = Math.max(0, round2(Number(data.targetAmount) || 0));
+      const nextBalance = Math.max(0, round2(Number(data.currentBalance) || 0));
+      const nowIso = new Date().toISOString();
+
+      let vault = data.id ? store.vaults.find((v) => v.id === data.id) : null;
+      if (vault) {
+        const prevBalance = round2(Number(vault.currentBalance || 0));
+        vault.name = name;
+        vault.targetAmount = targetAmount;
+        vault.currentBalance = nextBalance;
+        const delta = round2(nextBalance - prevBalance);
+        if (delta !== 0) {
+          store.vaultLedger.push({
+            id: uid('vlg'),
+            vaultId: vault.id,
+            amount: delta,
+            type: 'reconcile',
+            note: 'Manual balance edit',
+            createdAt: nowIso,
+          });
+        }
+      } else {
+        vault = {
+          id: uid('vault'),
+          name,
+          targetAmount,
+          currentBalance: nextBalance,
+          createdAt: nowIso,
+        };
+        store.vaults.push(vault);
+        if (nextBalance > 0) {
+          store.vaultLedger.push({
+            id: uid('vlg'),
+            vaultId: vault.id,
+            amount: nextBalance,
+            type: 'init',
+            note: 'Initial balance',
+            createdAt: nowIso,
+          });
+        }
+      }
+      reconcileVaultLedgers(store);
+      await dbAdapter.save(store);
+      return vault;
+    }
+
+    async function deleteVaultItem(store, vaultId) {
+      if (!vaultId) return false;
+      const beforeLen = store.vaults.length;
+      store.vaults = store.vaults.filter((v) => v.id !== vaultId);
+      if (store.vaults.length === beforeLen) return false;
+
+      // Remove all ledger entries belonging to this deleted vault
+      store.vaultLedger = store.vaultLedger.filter((e) => e.vaultId !== vaultId);
+
+      // Clear linkedVaultId and vaultLedgerId across referencing commitments and transactions
+      for (const c of store.commitments) {
+        if (c.linkedVaultId === vaultId) {
+          c.linkedVaultId = '';
+          c.vaultLedgerId = null;
+        }
+      }
+      for (const t of store.transactions) {
+        if (t.linkedVaultId === vaultId) {
+          t.linkedVaultId = '';
+          t.vaultLedgerId = null;
+        }
+      }
+
+      await dbAdapter.save(store);
+      return true;
     }
 
     async function saveCommitmentItem(store, data) {
@@ -1446,22 +2186,35 @@
       const prev = idx >= 0 ? store.commitments[idx] : null;
       if (prev?.vaultLedgerId) undoLedger(store, prev.vaultLedgerId);
 
+      const validVaults = new Set(store.vaults.map((v) => v.id));
+      const cleanSource = normalizeSourceName(data.source || '');
+      if (cleanSource) registerCustomSource(store, cleanSource);
+
+      const linkedVaultId =
+        data.bucket === 'savings' && data.linkedVaultId && validVaults.has(data.linkedVaultId)
+          ? data.linkedVaultId
+          : '';
+
       const rec = {
         id: prev?.id || uid('cmt'),
         monthKey: data.monthKey,
-        name: data.name.trim(),
-        amount: Number(data.amount) || 0,
-        bucket: data.bucket || 'needs',
+        name: String(data.name || '').trim(),
+        amount: round2(Math.max(0, Number(data.amount) || 0)),
+        bucket: ['needs', 'wants', 'savings'].includes(data.bucket) ? data.bucket : 'needs',
+        source: cleanSource,
         dueDay: Math.min(31, Math.max(1, Number(data.dueDay) || 1)),
         isPaid: Boolean(data.isPaid),
         isRecurring: data.isRecurring !== false,
-        linkedVaultId: data.bucket === 'savings' && data.linkedVaultId ? data.linkedVaultId : '',
+        linkedVaultId,
         vaultLedgerId: null,
         createdAt: prev?.createdAt || new Date().toISOString(),
       };
 
       if (rec.isPaid && rec.linkedVaultId && rec.amount > 0) {
-        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount);
+        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount, {
+          type: 'commitment',
+          note: rec.name,
+        });
       }
 
       if (idx >= 0) store.commitments[idx] = rec;
@@ -1479,28 +2232,62 @@
     }
 
     async function saveTxnItem(store, data) {
-      const dateStr = data.date || new Date().toISOString().slice(0, 10);
+      const idx = data.id ? store.transactions.findIndex((t) => t.id === data.id) : -1;
+      const prev = idx >= 0 ? store.transactions[idx] : null;
+      if (prev?.vaultLedgerId) undoLedger(store, prev.vaultLedgerId);
+
+      const dateStr = String(data.date || localDateStr()).slice(0, 10);
       const ym = dateStr.slice(0, 7);
       await ensureMonthReady(store, ym);
 
+      const isTransfer = data.type === 'transfer' || data.bucket === 'transfer';
+      const bucket = isTransfer
+        ? 'transfer'
+        : ['needs', 'wants', 'savings'].includes(data.bucket)
+          ? data.bucket
+          : 'wants';
+
+      const cleanSource = normalizeSourceName(data.source || '') || 'MAE';
+      registerCustomSource(store, cleanSource);
+
+      let cleanToSource = '';
+      if (isTransfer) {
+        cleanToSource = normalizeSourceName(data.toSource || '') || 'TnG eWallet';
+        registerCustomSource(store, cleanToSource);
+      }
+
+      const validVaults = new Set(store.vaults.map((v) => v.id));
+      const linkedVaultId =
+        !isTransfer && bucket === 'savings' && data.linkedVaultId && validVaults.has(data.linkedVaultId)
+          ? data.linkedVaultId
+          : '';
+
       const rec = {
-        id: uid('txn'),
+        id: prev?.id || uid('txn'),
+        type: isTransfer ? 'transfer' : 'expense',
         monthKey: ym,
         date: dateStr,
-        amount: Number(data.amount) || 0,
-        category: data.category || 'Other',
-        bucket: data.bucket || 'wants',
-        note: (data.note || '').trim(),
-        linkedVaultId: data.bucket === 'savings' && data.linkedVaultId ? data.linkedVaultId : '',
+        amount: round2(Math.max(0, Number(data.amount) || 0)),
+        category: String(data.category || (isTransfer ? 'eWallet Reload' : 'Other')).trim(),
+        bucket,
+        source: cleanSource,
+        toSource: cleanToSource,
+        note: String(data.note || '').trim(),
+        linkedVaultId,
         vaultLedgerId: null,
-        isSweep: Boolean(data.isSweep),
-        createdAt: new Date().toISOString(),
+        isSweep: Boolean(!isTransfer && (data.isSweep ?? prev?.isSweep)),
+        createdAt: prev?.createdAt || new Date().toISOString(),
       };
 
       if (rec.linkedVaultId && rec.amount > 0) {
-        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount);
+        rec.vaultLedgerId = addLedger(store, rec.linkedVaultId, rec.amount, {
+          type: rec.isSweep ? 'sweep' : 'savings_txn',
+          note: rec.category,
+        });
       }
-      store.transactions.push(rec);
+
+      if (idx >= 0) store.transactions[idx] = rec;
+      else store.transactions.push(rec);
       await dbAdapter.save(store);
       return rec;
     }
@@ -1522,11 +2309,20 @@
       ym: currentYm(),
       cmtFilter: 'all',
       txnFilter: 'all',
+      txnSearch: '',
+      txnCatFilter: 'all',
+      txnSrcFilter: 'all',
+      receiptText: '',
       banner: '',
       spend: {
+        mode: 'expense',
         amount: '',
         bucket: 'needs',
         category: CATEGORIES.needs[0],
+        source: 'MAE',
+        customSourceOpen: false,
+        toSource: 'TnG eWallet',
+        customToSourceOpen: false,
         date: calendarInfo(currentYm()).defaultDate,
         note: '',
         linkedVaultId: '',
@@ -1534,6 +2330,8 @@
       modal: null,
       toast: '',
       toastTimer: null,
+      manifestBlobUrl: null,
+      swBlobUrl: null,
     };
 
     function showToast(msg) {
@@ -1543,7 +2341,49 @@
       app.toastTimer = setTimeout(() => {
         app.toast = '';
         render();
-      }, 2600);
+      }, 2800);
+    }
+
+    function renderSourceChips(sources, selected, attrName, customOpenAttr, isCustomOpen, customInputId, allowEmptyLabel = '') {
+      const hasMatch = !selected || sources.some((x) => x.toLowerCase() === String(selected).toLowerCase());
+      const showCustomInput = isCustomOpen || (Boolean(selected) && !hasMatch);
+      return `
+        <div class="chips-wrap">
+          ${
+            allowEmptyLabel
+              ? `<button type="button" class="cat-btn ${!selected && !showCustomInput ? 'selected' : ''}" ${attrName}="">${esc(allowEmptyLabel)}</button>`
+              : ''
+          }
+          ${sources
+            .map(
+              (src) => `
+                <button type="button" class="cat-btn ${!showCustomInput && String(selected).toLowerCase() === src.toLowerCase() ? 'selected' : ''}" ${attrName}="${esc(src)}">
+                  ${esc(src)}
+                </button>
+              `
+            )
+            .join('')}
+          <button type="button" class="cat-btn ${showCustomInput ? 'selected' : ''}" data-action="${customOpenAttr}">
+            + Custom
+          </button>
+        </div>
+        ${
+          showCustomInput
+            ? `
+              <div style="margin-top:8px;">
+                <input
+                  id="${customInputId}"
+                  class="input"
+                  type="text"
+                  maxlength="32"
+                  placeholder="Enter bank, card, or e-wallet name"
+                  value="${esc(!hasMatch ? selected : isCustomOpen && !DEFAULT_SOURCES.includes(selected) ? selected : '')}"
+                />
+              </div>
+            `
+            : ''
+        }
+      `;
     }
 
     function renderAllocationRing(s) {
@@ -1774,6 +2614,7 @@
                             <p class="row-name ${c.isPaid ? 'done' : ''}">${esc(c.name)}</p>
                             <div class="row-meta">
                               <span class="pill pill-${esc(c.bucket)}">${bName(c.bucket)}</span>
+                              ${c.source ? `<span class="pill pill-source">${esc(c.source)}</span>` : ''}
                               <span>Due ${ord(c.dueDay)}</span>
                               ${c.isRecurring ? '<span>· Monthly</span>' : ''}
                               ${vName ? `<span>· → ${esc(vName)}</span>` : ''}
@@ -1796,10 +2637,55 @@
     }
 
     function renderSpendView(s) {
-      const cats = CATEGORIES[app.spend.bucket] || CATEGORIES.wants;
-      const filtered = s.transactions.filter((t) =>
-        ['needs', 'wants', 'savings'].includes(app.txnFilter) ? t.bucket === app.txnFilter : true
-      );
+      const isTransferMode = app.spend.mode === 'transfer';
+      const cats = isTransferMode
+        ? TRANSFER_CATEGORIES
+        : CATEGORIES[app.spend.bucket] || CATEGORIES.wants;
+      const allSources = getAllSources(app.store, [app.spend.source, app.spend.toSource]);
+
+      // Build available filter options from current month's transactions
+      const monthCats = Array.from(new Set(s.transactions.map((t) => t.category).filter(Boolean))).sort();
+      const monthSources = Array.from(
+        new Set(
+          s.transactions
+            .flatMap((t) => (t.type === 'transfer' ? [t.source, t.toSource] : [t.source]))
+            .filter(Boolean)
+        )
+      ).sort();
+
+      const q = app.txnSearch.trim().toLowerCase();
+      const filtered = s.transactions.filter((t) => {
+        const isTr = t.type === 'transfer' || t.bucket === 'transfer';
+        if (app.txnFilter === 'transfer' && !isTr) return false;
+        if (['needs', 'wants', 'savings'].includes(app.txnFilter) && (isTr || t.bucket !== app.txnFilter)) return false;
+        if (app.txnCatFilter !== 'all' && t.category !== app.txnCatFilter) return false;
+        if (app.txnSrcFilter !== 'all') {
+          const matchSrc =
+            t.source === app.txnSrcFilter || (isTr && t.toSource === app.txnSrcFilter);
+          if (!matchSrc) return false;
+        }
+        if (q) {
+          const hay = [
+            t.category,
+            t.note,
+            t.source,
+            t.toSource,
+            t.date,
+            Number(t.amount).toFixed(2),
+            t.bucket,
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const hasActiveFilters =
+        app.txnFilter !== 'all' ||
+        app.txnCatFilter !== 'all' ||
+        app.txnSrcFilter !== 'all' ||
+        Boolean(q);
 
       const groups = new Map();
       for (const t of filtered) {
@@ -1807,6 +2693,7 @@
         groups.get(t.date).push(t);
       }
 
+      const vaultNames = new Map(app.store.vaults.map((v) => [v.id, v.name]));
       const heroCap = s.cal.status === 'past' ? `${ymLabel(s.monthKey)} Closing Cash` : 'Safe-to-Spend on Wants Today';
       const heroVal = s.cal.status === 'past' ? money(s.cashLeft, s.currency) : `${money(s.safePerDay, s.currency)} / day`;
 
@@ -1837,16 +2724,53 @@
             </div>
             <div>
               <div class="metric-label">Cash Left</div>
-              <div class="metric-value">${esc(money(s.cashLeft, s.currency))}</div>
+              <div class="metric-value" style="${s.cashLeft < 0 ? 'color:#ffd4d1;' : ''}">${esc(money(s.cashLeft, s.currency))}</div>
             </div>
           </div>
+          ${
+            s.buckets.needs.isOver && s.wantsLeft > 0
+              ? `<div style="margin-top:10px;font-size:0.74rem;opacity:0.9;line-height:1.35;">Needs is over its ${s.ratios.needs}% guardrail by <strong class="mono">${esc(money(Math.abs(s.buckets.needs.rem), s.currency))}</strong>. Wants budget remains decoupled—watch total Cash Left.</div>`
+              : ''
+          }
         </div>
 
-        <!-- Tactile Quick Expense Logger -->
+        <!-- Tactile Quick Expense & Transfer Logger -->
         <form id="form-spend" class="card">
           <div class="card-head">
-            <h2 class="card-title">Log Expense</h2>
+            <h2 class="card-title">${isTransferMode ? 'Log Transfer / Reload' : 'Log Expense'}</h2>
             <span style="font-size:0.76rem;color:var(--ink-3);">${esc(ymLabel(s.monthKey, true))}</span>
+          </div>
+
+          <!-- Paste Receipt / Notification Text Parser -->
+          <div class="receipt-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+              <label class="label" for="inp-receipt-text" style="margin:0;">Paste Receipt / Notification Text</label>
+              <button type="button" class="btn btn-ghost btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.73rem;" data-action="sample-receipt">Try Sample</button>
+            </div>
+            <textarea
+              id="inp-receipt-text"
+              class="input"
+              rows="2"
+              style="min-height:60px;resize:vertical;font-size:16px;"
+              placeholder="Paste MAE, Maybank, DuitNow, TnG, GXBank, CIMB, or RHB alert..."
+            >${esc(app.receiptText)}</textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;">
+              ${app.receiptText ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-receipt">Clear</button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" data-action="parse-receipt">Parse &amp; Pre-fill</button>
+            </div>
+          </div>
+
+          <!-- Mode Switch: Expense vs Transfer / Reload -->
+          <div class="field">
+            <span class="label">Entry Type</span>
+            <div class="seg-2">
+              <button type="button" class="seg-btn ${!isTransferMode ? 'sel-mode' : ''}" data-spend-mode="expense">
+                Expense / Save
+              </button>
+              <button type="button" class="seg-btn ${isTransferMode ? 'sel-transfer' : ''}" data-spend-mode="transfer">
+                Transfer / Reload
+              </button>
+            </div>
           </div>
 
           <div class="field">
@@ -1874,23 +2798,33 @@
             </div>
           </div>
 
-          <div class="field">
-            <span class="label">50 / 30 / 20 Bucket</span>
-            <div class="seg-3">
-              ${['needs', 'wants', 'savings']
-                .map(
-                  (b) => `
-                    <button type="button" class="seg-btn ${app.spend.bucket === b ? 'sel-' + b : ''}" data-spend-bucket="${b}">
-                      ${bName(b)}
-                    </button>
-                  `
-                )
-                .join('')}
-            </div>
-          </div>
+          ${
+            !isTransferMode
+              ? `
+                <div class="field">
+                  <span class="label">50 / 30 / 20 Bucket</span>
+                  <div class="seg-3">
+                    ${['needs', 'wants', 'savings']
+                      .map(
+                        (b) => `
+                          <button type="button" class="seg-btn ${app.spend.bucket === b ? 'sel-' + b : ''}" data-spend-bucket="${b}">
+                            ${bName(b)}
+                          </button>
+                        `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              : `
+                <div style="font-size:0.76rem;color:var(--transfer-ink);background:var(--transfer-soft);padding:8px 11px;border-radius:var(--r-sm);margin-bottom:12px;font-weight:600;">
+                  Reloads &amp; own-account transfers update payment method balances without inflating monthly expenses.
+                </div>
+              `
+          }
 
           <div class="field">
-            <span class="label">Category</span>
+            <span class="label">${isTransferMode ? 'Transfer Type' : 'Category'}</span>
             <div class="chips-wrap">
               ${cats
                 .map(
@@ -1904,8 +2838,38 @@
             </div>
           </div>
 
+          <div class="field">
+            <span class="label">${isTransferMode ? 'From Account / Card' : 'Payment Source'}</span>
+            ${renderSourceChips(
+              allSources,
+              app.spend.source,
+              'data-spend-src',
+              'toggle-spend-custom-src',
+              app.spend.customSourceOpen,
+              'inp-spend-src-custom'
+            )}
+          </div>
+
           ${
-            app.spend.bucket === 'savings' && app.store.vaults.length > 0
+            isTransferMode
+              ? `
+                <div class="field">
+                  <span class="label">To eWallet / Account</span>
+                  ${renderSourceChips(
+                    allSources,
+                    app.spend.toSource,
+                    'data-spend-tosrc',
+                    'toggle-spend-custom-tosrc',
+                    app.spend.customToSourceOpen,
+                    'inp-spend-tosrc-custom'
+                  )}
+                </div>
+              `
+              : ''
+          }
+
+          ${
+            !isTransferMode && app.spend.bucket === 'savings' && app.store.vaults.length > 0
               ? `
                 <div class="field">
                   <label class="label" for="inp-spend-vault">Credit Savings Vault</label>
@@ -1925,12 +2889,12 @@
             </div>
             <div>
               <label class="label" for="inp-spend-note">Short Note</label>
-              <input id="inp-spend-note" class="input" type="text" maxlength="80" placeholder="e.g. RON95, Lunch, Kopi" value="${esc(app.spend.note)}" />
+              <input id="inp-spend-note" class="input" type="text" maxlength="80" placeholder="${isTransferMode ? 'e.g. Auto-reload TnG' : 'e.g. RON95, Lunch, Kopi'}" value="${esc(app.spend.note)}" />
             </div>
           </div>
 
           <button type="submit" class="btn btn-primary btn-full" data-action="submit-spend">
-            Save ${bName(app.spend.bucket)} Expense
+            ${isTransferMode ? 'Save Transfer / Reload' : `Save ${bName(app.spend.bucket)} Expense`}
           </button>
         </form>
 
@@ -1940,9 +2904,46 @@
             <div>
               <h2 class="card-title">Recent Expenses</h2>
               <div style="font-size:0.76rem;color:var(--ink-3);margin-top:2px;">
-                Daily variable total: <span class="mono">${esc(money(s.totalVar, s.currency))}</span>
+                Daily variable total: <span class="mono">${esc(money(s.totalVar, s.currency))}</span>${
+                  s.transferCount > 0
+                    ? ` · Transfers: <span class="mono">${esc(money(s.transferTotal, s.currency))}</span>`
+                    : ''
+                }
               </div>
             </div>
+          </div>
+
+          <div class="search-controls">
+            <div class="search-input-wrap">
+              <input
+                id="inp-txn-search"
+                class="input"
+                type="search"
+                placeholder="Search note, category, source, or amount..."
+                value="${esc(app.txnSearch)}"
+              />
+              ${
+                hasActiveFilters
+                  ? `<button type="button" class="search-clear-btn" data-action="reset-txn-filters">Reset</button>`
+                  : ''
+              }
+            </div>
+            ${
+              monthCats.length > 0 || monthSources.length > 0
+                ? `
+                  <div class="grid-2">
+                    <select id="sel-txn-cat" class="select" style="min-height:38px;padding:6px 10px;font-size:15px;">
+                      <option value="all">All Categories</option>
+                      ${monthCats.map((c) => `<option value="${esc(c)}" ${app.txnCatFilter === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                    </select>
+                    <select id="sel-txn-src" class="select" style="min-height:38px;padding:6px 10px;font-size:15px;">
+                      <option value="all">All Payment Sources</option>
+                      ${monthSources.map((src) => `<option value="${esc(src)}" ${app.txnSrcFilter === src ? 'selected' : ''}>${esc(src)}</option>`).join('')}
+                    </select>
+                  </div>
+                `
+                : ''
+            }
           </div>
 
           <div class="filter-strip">
@@ -1951,6 +2952,7 @@
               { id: 'needs', lbl: 'Needs' },
               { id: 'wants', lbl: 'Wants' },
               { id: 'savings', lbl: 'Savings' },
+              { id: 'transfer', lbl: `Transfers (${s.transferCount})` },
             ]
               .map(
                 (f) => `
@@ -1964,36 +2966,55 @@
 
           ${
             filtered.length === 0
-              ? `<div style="text-align:center;padding:22px 10px;color:var(--ink-3);font-size:0.84rem;">No daily expenses logged yet for ${esc(ymLabel(s.monthKey))}.</div>`
+              ? `<div style="text-align:center;padding:22px 10px;color:var(--ink-3);font-size:0.84rem;">${
+                  hasActiveFilters
+                    ? 'No matching transactions found for the current search/filter.'
+                    : `No daily expenses logged yet for ${esc(ymLabel(s.monthKey))}.`
+                }</div>`
               : Array.from(groups.entries())
                   .map(([dt, list]) => {
-                    const daySum = list.reduce((acc, x) => acc + (Number(x.amount) || 0), 0);
+                    const dayExpenseSum = round2(
+                      list
+                        .filter((x) => x.type !== 'transfer' && x.bucket !== 'transfer')
+                        .reduce((acc, x) => acc + (Number(x.amount) || 0), 0)
+                    );
+                    const onlyTransfers = list.every((x) => x.type === 'transfer' || x.bucket === 'transfer');
                     return `
                       <div style="margin-top:10px;">
                         <div style="display:flex;justify-content:space-between;font-size:0.73rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-3);padding-bottom:5px;border-bottom:1px solid var(--line-soft);">
                           <span>${esc(prettyDate(dt))}</span>
-                          <span class="mono">${esc(money(daySum, s.currency))}</span>
+                          <span class="mono">${onlyTransfers ? 'Transfer only' : esc(money(dayExpenseSum, s.currency))}</span>
                         </div>
                         ${list
-                          .map(
-                            (t) => `
+                          .map((t) => {
+                            const isTr = t.type === 'transfer' || t.bucket === 'transfer';
+                            const srcBadge = isTr
+                              ? `${t.source || 'MAE'} → ${t.toSource || 'TnG eWallet'}`
+                              : t.source || 'MAE';
+                            const vName = t.linkedVaultId ? vaultNames.get(t.linkedVaultId) : '';
+                            return `
                               <div class="row-item">
-                                <div class="row-text">
+                                <div class="row-text" data-edit-txn="${esc(t.id)}" style="cursor:pointer;">
                                   <p class="row-name">${esc(t.category)}</p>
                                   <div class="row-meta">
-                                    <span class="pill pill-${esc(t.bucket)}">${bName(t.bucket)}</span>
+                                    <span class="pill pill-${esc(isTr ? 'transfer' : t.bucket)}">${isTr ? 'Transfer' : bName(t.bucket)}</span>
+                                    <span class="pill pill-source">${esc(srcBadge)}</span>
+                                    ${vName ? `<span>→ ${esc(vName)}</span>` : ''}
                                     ${t.note ? `<span>${esc(t.note)}</span>` : ''}
                                   </div>
                                 </div>
                                 <div class="row-end">
-                                  <span class="mono" style="font-weight:700;font-size:0.9rem;">${esc(money(t.amount, s.currency))}</span>
+                                  <span class="mono" style="font-weight:700;font-size:0.9rem;${isTr ? 'color:var(--transfer-ink);' : ''}">${esc(money(t.amount, s.currency))}</span>
+                                  <button type="button" class="icon-action" data-edit-txn="${esc(t.id)}" aria-label="Edit transaction">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                  </button>
                                   <button type="button" class="icon-action" data-del-txn="${esc(t.id)}" aria-label="Delete" style="color:var(--danger);">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
                                   </button>
                                 </div>
                               </div>
-                            `
-                          )
+                            `;
+                          })
                           .join('')}
                       </div>
                     `;
@@ -2164,6 +3185,35 @@
               `
               : ''
           }
+
+          ${
+            s.sourceStats.length > 0
+              ? `
+                <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line-soft);">
+                  <div class="kicker" style="margin-bottom:8px;">Payment Apps &amp; eWallet Reloads</div>
+                  ${s.sourceStats
+                    .map(
+                      (stItem) => `
+                        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;font-size:0.82rem;border-bottom:1px dashed var(--line-soft);">
+                          <div style="min-width:0;">
+                            <span style="font-weight:700;">${esc(stItem.source)}</span>
+                            <div style="font-size:0.72rem;color:var(--ink-3);">
+                              Spent <span class="mono">${esc(money(stItem.totalSpent, s.currency))}</span>${
+                                stItem.reloadIn > 0 ? ` · Reloaded +<span class="mono">${esc(money(stItem.reloadIn, s.currency))}</span>` : ''
+                              }${
+                                stItem.transferOut > 0 ? ` · Out −<span class="mono">${esc(money(stItem.transferOut, s.currency))}</span>` : ''
+                              }
+                            </div>
+                          </div>
+                          <span class="mono" style="font-weight:700;">${esc(money(stItem.totalSpent, s.currency))}</span>
+                        </div>
+                      `
+                    )
+                    .join('')}
+                </div>
+              `
+              : ''
+          }
         </div>
 
         <form id="form-settings" class="card">
@@ -2313,6 +3363,7 @@
         const d = app.modal.draft;
         const isEdit = Boolean(d.id);
         const presets = CMT_PRESETS[d.bucket] || CMT_PRESETS.needs;
+        const allSources = getAllSources(app.store, [d.source]);
 
         return `
           <div class="overlay" id="overlay-bg">
@@ -2362,6 +3413,19 @@
                 </div>
               </div>
 
+              <div class="field">
+                <span class="label">Payment Source (Optional)</span>
+                ${renderSourceChips(
+                  allSources,
+                  d.source || '',
+                  'data-m-cmt-src',
+                  'toggle-m-cmt-custom-src',
+                  Boolean(d.customSourceOpen),
+                  'm-cmt-src-custom',
+                  'None'
+                )}
+              </div>
+
               ${
                 d.bucket === 'savings' && app.store.vaults.length > 0
                   ? `
@@ -2391,6 +3455,129 @@
                 <div style="display:flex;gap:8px;">
                   <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
                   <button type="submit" class="btn btn-primary">${isEdit ? 'Save Changes' : 'Add Commitment'}</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        `;
+      }
+
+      if (app.modal.type === 'txn') {
+        const d = app.modal.draft;
+        const isTr = d.type === 'transfer' || d.bucket === 'transfer';
+        const baseCats = isTr ? TRANSFER_CATEGORIES : CATEGORIES[d.bucket] || CATEGORIES.wants;
+        const cats = d.category && !baseCats.includes(d.category) ? [d.category, ...baseCats] : baseCats;
+        const allSources = getAllSources(app.store, [d.source, d.toSource]);
+
+        return `
+          <div class="overlay" id="overlay-bg">
+            <form class="sheet" id="modal-form-txn">
+              <div class="sheet-head">
+                <h2 class="sheet-title">Edit ${isTr ? 'Transfer / Reload' : 'Transaction'}</h2>
+                <button type="button" class="icon-action" data-action="close-modal">✕</button>
+              </div>
+
+              <div class="field">
+                <span class="label">Entry Type</span>
+                <div class="seg-2">
+                  <button type="button" class="seg-btn ${!isTr ? 'sel-mode' : ''}" data-m-txn-mode="expense">Expense / Save</button>
+                  <button type="button" class="seg-btn ${isTr ? 'sel-transfer' : ''}" data-m-txn-mode="transfer">Transfer / Reload</button>
+                </div>
+              </div>
+
+              <div class="grid-2" style="margin-bottom:12px;">
+                <div>
+                  <label class="label" for="m-txn-amt">Amount (${esc(cur)})</label>
+                  <input id="m-txn-amt" class="input mono" type="number" step="0.01" min="0.01" inputmode="decimal" value="${esc(d.amount)}" required />
+                </div>
+                <div>
+                  <label class="label" for="m-txn-date">Date</label>
+                  <input id="m-txn-date" class="input" type="date" value="${esc(d.date)}" required />
+                </div>
+              </div>
+
+              ${
+                !isTr
+                  ? `
+                    <div class="field">
+                      <span class="label">50 / 30 / 20 Bucket</span>
+                      <div class="seg-3">
+                        ${['needs', 'wants', 'savings']
+                          .map(
+                            (b) => `<button type="button" class="seg-btn ${d.bucket === b ? 'sel-' + b : ''}" data-m-txn-bucket="${b}">${bName(b)}</button>`
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `
+                  : ''
+              }
+
+              <div class="field">
+                <span class="label">${isTr ? 'Transfer Type' : 'Category'}</span>
+                <div class="chips-wrap">
+                  ${cats
+                    .map(
+                      (c) => `<button type="button" class="cat-btn ${d.category === c ? 'selected' : ''}" data-m-txn-cat="${esc(c)}">${esc(c)}</button>`
+                    )
+                    .join('')}
+                </div>
+              </div>
+
+              <div class="field">
+                <span class="label">${isTr ? 'From Account / Card' : 'Payment Source'}</span>
+                ${renderSourceChips(
+                  allSources,
+                  d.source || 'MAE',
+                  'data-m-txn-src',
+                  'toggle-m-txn-custom-src',
+                  Boolean(d.customSourceOpen),
+                  'm-txn-src-custom'
+                )}
+              </div>
+
+              ${
+                isTr
+                  ? `
+                    <div class="field">
+                      <span class="label">To eWallet / Account</span>
+                      ${renderSourceChips(
+                        allSources,
+                        d.toSource || 'TnG eWallet',
+                        'data-m-txn-tosrc',
+                        'toggle-m-txn-custom-tosrc',
+                        Boolean(d.customToSourceOpen),
+                        'm-txn-tosrc-custom'
+                      )}
+                    </div>
+                  `
+                  : ''
+              }
+
+              ${
+                !isTr && d.bucket === 'savings' && app.store.vaults.length > 0
+                  ? `
+                    <div class="field">
+                      <label class="label" for="m-txn-vault">Linked Savings Vault</label>
+                      <select id="m-txn-vault" class="select">
+                        <option value="">Do not link to vault</option>
+                        ${app.store.vaults.map((v) => `<option value="${esc(v.id)}" ${d.linkedVaultId === v.id ? 'selected' : ''}>${esc(v.name)} (${esc(money(v.currentBalance, cur))})</option>`).join('')}
+                      </select>
+                    </div>
+                  `
+                  : ''
+              }
+
+              <div class="field">
+                <label class="label" for="m-txn-note">Short Note</label>
+                <input id="m-txn-note" class="input" type="text" maxlength="80" value="${esc(d.note || '')}" placeholder="e.g. Lunch, Petrol, Reload" />
+              </div>
+
+              <div class="sheet-foot" style="justify-content:space-between;">
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-txn-modal">Delete</button>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
                 </div>
               </div>
             </form>
@@ -2449,6 +3636,16 @@
                 <label class="label" for="m-vadj-amt">Amount (${esc(cur)})</label>
                 <input id="m-vadj-amt" class="input mono" type="number" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required />
               </div>
+              ${
+                !isDep
+                  ? `
+                    <label class="check-line">
+                      <input id="m-vadj-allow-over" type="checkbox" />
+                      <span>Explicitly allow withdrawal larger than vault balance</span>
+                    </label>
+                  `
+                  : ''
+              }
               <div class="sheet-foot">
                 <button type="button" class="btn btn-ghost" data-action="close-modal">Cancel</button>
                 <button type="submit" class="btn btn-primary">${isDep ? 'Confirm Deposit' : 'Confirm Withdraw'}</button>
@@ -2506,6 +3703,7 @@
       }
 
       if (app.modal.type === 'export-preview') {
+        // Leave textarea innerHTML empty and populate .value via DOM in render() so raw quotes/entities are never corrupted
         return `
           <div class="overlay" id="overlay-bg">
             <div class="sheet">
@@ -2513,7 +3711,7 @@
                 <h2 class="sheet-title">${esc(app.modal.title)}</h2>
                 <button type="button" class="icon-action" data-action="close-modal">✕</button>
               </div>
-              <textarea id="export-textarea" class="input mono" rows="7" readonly style="font-size:12px;">${esc(app.modal.content)}</textarea>
+              <textarea id="export-textarea" class="input mono" rows="8" readonly style="font-size:12px;"></textarea>
               <div class="sheet-foot">
                 <button type="button" class="btn btn-ghost" data-action="close-modal">Close</button>
                 <button type="button" class="btn btn-primary" data-action="copy-export">Copy to Clipboard</button>
@@ -2529,6 +3727,12 @@
     function render() {
       const root = document.getElementById('app');
       if (!root || !app.store) return;
+
+      // Preserve active search input cursor across re-renders
+      const activeEl = document.activeElement;
+      const preserveId = activeEl && activeEl.id === 'inp-txn-search' ? activeEl.id : null;
+      const selStart = preserveId ? activeEl.selectionStart : null;
+      const selEnd = preserveId ? activeEl.selectionEnd : null;
 
       const isDark = app.store.settings.theme === 'dark';
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
@@ -2615,6 +3819,22 @@
         ${renderModalSheet(s)}
         ${app.toast ? `<div class="toast">${esc(app.toast)}</div>` : ''}
       `;
+
+      // Assign raw export content directly to textarea.value (zero HTML entity escaping corruption)
+      if (app.modal?.type === 'export-preview') {
+        const exportTa = document.getElementById('export-textarea');
+        if (exportTa) exportTa.value = String(app.modal.content ?? '');
+      }
+
+      if (preserveId) {
+        const nextEl = document.getElementById(preserveId);
+        if (nextEl) {
+          nextEl.focus();
+          try {
+            if (selStart !== null && selEnd !== null) nextEl.setSelectionRange(selStart, selEnd);
+          } catch (_) {}
+        }
+      }
     }
 
     function captureSpendDraft() {
@@ -2622,10 +3842,16 @@
       const d = document.getElementById('inp-spend-date');
       const n = document.getElementById('inp-spend-note');
       const v = document.getElementById('inp-spend-vault');
+      const rt = document.getElementById('inp-receipt-text');
+      const cs = document.getElementById('inp-spend-src-custom');
+      const cts = document.getElementById('inp-spend-tosrc-custom');
       if (a) app.spend.amount = a.value;
       if (d) app.spend.date = d.value;
       if (n) app.spend.note = n.value;
       if (v) app.spend.linkedVaultId = v.value;
+      if (rt) app.receiptText = rt.value;
+      if (cs && cs.value.trim()) app.spend.source = normalizeSourceName(cs.value);
+      if (cts && cts.value.trim()) app.spend.toSource = normalizeSourceName(cts.value);
     }
 
     function captureCmtDraft() {
@@ -2637,12 +3863,130 @@
       const v = document.getElementById('m-cmt-vault');
       const p = document.getElementById('m-cmt-paid');
       const r = document.getElementById('m-cmt-rec');
+      const cs = document.getElementById('m-cmt-src-custom');
       if (n) d.name = n.value;
       if (a) d.amount = a.value;
       if (day) d.dueDay = day.value;
       if (v) d.linkedVaultId = v.value;
       if (p) d.isPaid = p.checked;
       if (r) d.isRecurring = r.checked;
+      if (cs && cs.value.trim()) d.source = normalizeSourceName(cs.value);
+    }
+
+    function captureTxnModalDraft() {
+      if (app.modal?.type !== 'txn') return;
+      const d = app.modal.draft;
+      const a = document.getElementById('m-txn-amt');
+      const dt = document.getElementById('m-txn-date');
+      const n = document.getElementById('m-txn-note');
+      const v = document.getElementById('m-txn-vault');
+      const cs = document.getElementById('m-txn-src-custom');
+      const cts = document.getElementById('m-txn-tosrc-custom');
+      if (a) d.amount = a.value;
+      if (dt) d.date = dt.value;
+      if (n) d.note = n.value;
+      if (v) d.linkedVaultId = v.value;
+      if (cs && cs.value.trim()) d.source = normalizeSourceName(cs.value);
+      if (cts && cts.value.trim()) d.toSource = normalizeSourceName(cts.value);
+    }
+
+    function applyParsedReceiptToSpend(parsed) {
+      if (!parsed) return false;
+      if (parsed.amount && parsed.amount > 0) {
+        app.spend.amount = Number(parsed.amount).toFixed(2);
+      }
+      app.spend.mode = parsed.mode === 'transfer' ? 'transfer' : 'expense';
+      if (app.spend.mode === 'transfer') {
+        app.spend.bucket = 'transfer';
+        app.spend.category = parsed.category || TRANSFER_CATEGORIES[0];
+        app.spend.source = parsed.source || 'MAE';
+        app.spend.toSource = parsed.toSource || 'TnG eWallet';
+      } else {
+        const b = ['needs', 'wants', 'savings'].includes(parsed.bucket) ? parsed.bucket : 'wants';
+        app.spend.bucket = b;
+        app.spend.category = parsed.category || CATEGORIES[b][0];
+        app.spend.source = parsed.source || 'MAE';
+        if (b === 'savings' && !app.spend.linkedVaultId && app.store?.vaults?.[0]) {
+          app.spend.linkedVaultId = app.store.vaults[0].id;
+        }
+      }
+      if (parsed.date) {
+        app.spend.date = parsed.date;
+      }
+      if (parsed.note) {
+        app.spend.note = parsed.note;
+      }
+      app.spend.customSourceOpen = false;
+      app.spend.customToSourceOpen = false;
+      return true;
+    }
+
+    async function applyUrlQueryPrefill(searchStr = window.location.search) {
+      if (!searchStr || searchStr.length <= 1) return false;
+      const params = new URLSearchParams(searchStr);
+      const keys = ['amt', 'note', 'src', 'bucket', 'cat', 'date', 'mode', 'to', 'text'];
+      if (!keys.some((k) => params.has(k))) return false;
+
+      if (params.get('text')) {
+        const parsed = parseReceiptText(params.get('text'));
+        applyParsedReceiptToSpend(parsed);
+      }
+
+      const rawMode = (params.get('mode') || '').trim().toLowerCase();
+      const rawBucket = (params.get('bucket') || '').trim().toLowerCase();
+      if (rawMode === 'transfer' || rawBucket === 'transfer' || rawBucket === 'reload') {
+        app.spend.mode = 'transfer';
+        app.spend.bucket = 'transfer';
+        app.spend.category = TRANSFER_CATEGORIES[0];
+      } else if (['needs', 'wants', 'savings'].includes(rawBucket)) {
+        app.spend.mode = 'expense';
+        app.spend.bucket = rawBucket;
+        app.spend.category = CATEGORIES[rawBucket][0];
+      }
+
+      const rawAmt = Number(params.get('amt'));
+      if (Number.isFinite(rawAmt) && rawAmt > 0) {
+        app.spend.amount = rawAmt.toFixed(2);
+      }
+
+      const rawCat = (params.get('cat') || '').trim();
+      if (rawCat) {
+        const pool = app.spend.mode === 'transfer' ? TRANSFER_CATEGORIES : CATEGORIES[app.spend.bucket];
+        const match = pool.find((c) => c.toLowerCase() === rawCat.toLowerCase());
+        app.spend.category = match || rawCat.slice(0, 40);
+      }
+
+      const rawSrc = (params.get('src') || '').trim();
+      if (rawSrc) {
+        app.spend.source = normalizeSourceName(rawSrc) || 'MAE';
+        if (app.store) registerCustomSource(app.store, app.spend.source);
+      }
+
+      const rawTo = (params.get('to') || '').trim();
+      if (rawTo) {
+        app.spend.toSource = normalizeSourceName(rawTo) || 'TnG eWallet';
+        if (app.store) registerCustomSource(app.store, app.spend.toSource);
+      }
+
+      const rawNote = (params.get('note') || '').trim();
+      if (rawNote) {
+        app.spend.note = rawNote.slice(0, 80);
+      }
+
+      const rawDate = (params.get('date') || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        app.spend.date = rawDate;
+        app.ym = rawDate.slice(0, 7);
+        if (app.store) await ensureMonthReady(app.store, app.ym);
+      }
+
+      app.tab = 'spend';
+      try {
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+        }
+      } catch (_) {}
+      return true;
     }
 
     async function changeMonth(nextYm) {
@@ -2670,13 +4014,23 @@
         a.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch (_) {}
-      // Also open copyable sheet so iOS WebView users can copy in 1 tap
       app.modal = { type: 'export-preview', title, content };
       render();
     }
 
     function bindInteractions() {
       const root = document.getElementById('app');
+
+      root.addEventListener('input', (e) => {
+        const t = e.target;
+        if (t.id === 'inp-txn-search') {
+          captureSpendDraft();
+          app.txnSearch = t.value;
+          render();
+        } else if (t.id === 'inp-receipt-text') {
+          app.receiptText = t.value;
+        }
+      });
 
       root.addEventListener('click', async (e) => {
         const t = e.target;
@@ -2753,7 +4107,7 @@
         if (act === 'open-add-cmt') {
           app.modal = {
             type: 'cmt',
-            draft: { name: '', amount: '', bucket: 'needs', dueDay: 1, isPaid: false, isRecurring: true, linkedVaultId: '' },
+            draft: { name: '', amount: '', bucket: 'needs', source: 'MAE', customSourceOpen: false, dueDay: 1, isPaid: false, isRecurring: true, linkedVaultId: '' },
           };
           render();
           return;
@@ -2767,10 +4121,105 @@
           showToast('Commitment removed');
           return;
         }
+        if (act === 'delete-txn-modal' && app.modal?.type === 'txn') {
+          const id = app.modal.draft.id;
+          app.modal = null;
+          app.store.isDemoSeeded = false;
+          await deleteTxnItem(app.store, id);
+          render();
+          showToast('Transaction deleted');
+          return;
+        }
         if (act === 'clear-amt') {
           captureSpendDraft();
           app.spend.amount = '';
           render();
+          return;
+        }
+        if (act === 'sample-receipt') {
+          captureSpendDraft();
+          app.receiptText =
+            'MAE: You have paid RM 14.80 to RESTORAN NASI KANDAR PELITA via DuitNow QR on ' +
+            localDateStr() +
+            '. Avail Bal: RM 1,420.50';
+          const parsed = parseReceiptText(app.receiptText);
+          applyParsedReceiptToSpend(parsed);
+          render();
+          showToast('Sample receipt parsed — review & tap Save');
+          return;
+        }
+        if (act === 'clear-receipt') {
+          captureSpendDraft();
+          app.receiptText = '';
+          render();
+          return;
+        }
+        if (act === 'parse-receipt') {
+          captureSpendDraft();
+          if (!app.receiptText.trim()) {
+            showToast('Paste a receipt or bank notification first');
+            return;
+          }
+          const parsed = parseReceiptText(app.receiptText);
+          if (!parsed || (!parsed.amount && !parsed.merchant)) {
+            showToast('Could not detect RM amount or merchant in text');
+            return;
+          }
+          applyParsedReceiptToSpend(parsed);
+          if (parsed.date && parsed.date.slice(0, 7) !== app.ym) {
+            app.ym = parsed.date.slice(0, 7);
+            await ensureMonthReady(app.store, app.ym);
+          }
+          render();
+          showToast(
+            parsed.mode === 'transfer'
+              ? `Pre-filled ${parsed.source} → ${parsed.toSource} reload`
+              : `Pre-filled ${parsed.amount ? money(parsed.amount, app.store.settings.currency) : 'entry'} via ${parsed.source}`
+          );
+          return;
+        }
+        if (act === 'reset-txn-filters') {
+          captureSpendDraft();
+          app.txnFilter = 'all';
+          app.txnSearch = '';
+          app.txnCatFilter = 'all';
+          app.txnSrcFilter = 'all';
+          render();
+          return;
+        }
+        if (act === 'toggle-spend-custom-src') {
+          captureSpendDraft();
+          app.spend.customSourceOpen = !app.spend.customSourceOpen;
+          render();
+          document.getElementById('inp-spend-src-custom')?.focus();
+          return;
+        }
+        if (act === 'toggle-spend-custom-tosrc') {
+          captureSpendDraft();
+          app.spend.customToSourceOpen = !app.spend.customToSourceOpen;
+          render();
+          document.getElementById('inp-spend-tosrc-custom')?.focus();
+          return;
+        }
+        if (act === 'toggle-m-cmt-custom-src' && app.modal?.type === 'cmt') {
+          captureCmtDraft();
+          app.modal.draft.customSourceOpen = !app.modal.draft.customSourceOpen;
+          render();
+          document.getElementById('m-cmt-src-custom')?.focus();
+          return;
+        }
+        if (act === 'toggle-m-txn-custom-src' && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          app.modal.draft.customSourceOpen = !app.modal.draft.customSourceOpen;
+          render();
+          document.getElementById('m-txn-src-custom')?.focus();
+          return;
+        }
+        if (act === 'toggle-m-txn-custom-tosrc' && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          app.modal.draft.customToSourceOpen = !app.modal.draft.customToSourceOpen;
+          render();
+          document.getElementById('m-txn-tosrc-custom')?.focus();
           return;
         }
         if (act === 'open-new-vault') {
@@ -2780,11 +4229,11 @@
         }
         if (act === 'delete-vault' && app.modal?.type === 'vault') {
           const id = app.modal.draft.id;
-          app.store.vaults = app.store.vaults.filter((v) => v.id !== id);
           app.modal = null;
-          await dbAdapter.save(app.store);
+          if (app.spend.linkedVaultId === id) app.spend.linkedVaultId = '';
+          await deleteVaultItem(app.store, id);
           render();
-          showToast('Vault removed');
+          showToast('Vault removed & linked references cleared');
           return;
         }
         if (act === 'open-sweep') {
@@ -2828,15 +4277,9 @@
           return;
         }
         if (act === 'export-csv') {
-          const s = calculateSummary(app.store, app.ym);
-          const rows = [
-            ['Type', 'Month', 'Date', 'Name/Category', 'Bucket', 'Amount (' + s.currency + ')', 'Status/Note'],
-            ...s.commitments.map((c) => ['Commitment', c.monthKey, c.monthKey + '-' + String(c.dueDay || 1).padStart(2, '0'), '"' + c.name.replace(/"/g, '""') + '"', c.bucket.toUpperCase(), Number(c.amount).toFixed(2), c.isPaid ? 'Paid' : 'Unpaid']),
-            ...s.transactions.map((x) => ['Expense', x.monthKey, x.date, '"' + x.category.replace(/"/g, '""') + '"', x.bucket.toUpperCase(), Number(x.amount).toFixed(2), '"' + (x.note || '').replace(/"/g, '""') + '"']),
-          ];
           exportOrPreview(
             'ringgit-ledger-' + app.ym + '.csv',
-            rows.map((r) => r.join(',')).join('\n'),
+            buildCsvExport(app.store, app.ym),
             'text/csv',
             ymLabel(app.ym) + ' CSV Export'
           );
@@ -2844,17 +4287,19 @@
         }
         if (act === 'copy-export') {
           const ta = document.getElementById('export-textarea');
+          const rawContent = String(app.modal?.content ?? ta?.value ?? '');
           if (ta) {
+            ta.value = rawContent;
             ta.select();
-            try {
-              await navigator.clipboard.writeText(ta.value);
-            } catch (_) {
-              document.execCommand('copy');
-            }
-            app.modal = null;
-            render();
-            showToast('Copied to clipboard!');
           }
+          try {
+            await navigator.clipboard.writeText(rawContent);
+          } catch (_) {
+            document.execCommand('copy');
+          }
+          app.modal = null;
+          render();
+          showToast('Copied to clipboard!');
           return;
         }
 
@@ -2892,7 +4337,7 @@
         if (editCmt) {
           const c = app.store.commitments.find((x) => x.id === editCmt.dataset.editCmt);
           if (c) {
-            app.modal = { type: 'cmt', draft: { ...c } };
+            app.modal = { type: 'cmt', draft: { ...c, customSourceOpen: false } };
             render();
           }
           return;
@@ -2909,6 +4354,15 @@
           return;
         }
 
+        const mCmtSrc = t.closest('[data-m-cmt-src]');
+        if (mCmtSrc && app.modal?.type === 'cmt') {
+          captureCmtDraft();
+          app.modal.draft.source = mCmtSrc.dataset.mCmtSrc;
+          app.modal.draft.customSourceOpen = false;
+          render();
+          return;
+        }
+
         const mPreset = t.closest('[data-m-preset]');
         if (mPreset && app.modal?.type === 'cmt') {
           captureCmtDraft();
@@ -2918,11 +4372,107 @@
           return;
         }
 
-        // Spend bucket & category
+        // Edit Transaction modal interactions
+        const editTxn = t.closest('[data-edit-txn]');
+        if (editTxn) {
+          const tx = app.store.transactions.find((x) => x.id === editTxn.dataset.editTxn);
+          if (tx) {
+            app.modal = {
+              type: 'txn',
+              draft: {
+                ...tx,
+                type: tx.type === 'transfer' || tx.bucket === 'transfer' ? 'transfer' : 'expense',
+                customSourceOpen: false,
+                customToSourceOpen: false,
+              },
+            };
+            render();
+          }
+          return;
+        }
+
+        const mTxnMode = t.closest('[data-m-txn-mode]');
+        if (mTxnMode && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          const nextMode = mTxnMode.dataset.mTxnMode;
+          app.modal.draft.type = nextMode;
+          if (nextMode === 'transfer') {
+            app.modal.draft.bucket = 'transfer';
+            app.modal.draft.category = TRANSFER_CATEGORIES[0];
+            app.modal.draft.toSource = app.modal.draft.toSource || (app.modal.draft.source === 'TnG eWallet' ? 'MAE' : 'TnG eWallet');
+          } else {
+            app.modal.draft.bucket = ['needs', 'wants', 'savings'].includes(app.modal.draft.bucket) ? app.modal.draft.bucket : 'needs';
+            app.modal.draft.category = CATEGORIES[app.modal.draft.bucket][0];
+          }
+          render();
+          return;
+        }
+
+        const mTxnBucket = t.closest('[data-m-txn-bucket]');
+        if (mTxnBucket && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          const b = mTxnBucket.dataset.mTxnBucket;
+          app.modal.draft.bucket = b;
+          app.modal.draft.category = CATEGORIES[b][0];
+          if (b === 'savings' && !app.modal.draft.linkedVaultId && app.store.vaults[0]) {
+            app.modal.draft.linkedVaultId = app.store.vaults[0].id;
+          }
+          render();
+          return;
+        }
+
+        const mTxnCat = t.closest('[data-m-txn-cat]');
+        if (mTxnCat && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          app.modal.draft.category = mTxnCat.dataset.mTxnCat;
+          render();
+          return;
+        }
+
+        const mTxnSrc = t.closest('[data-m-txn-src]');
+        if (mTxnSrc && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          app.modal.draft.source = mTxnSrc.dataset.mTxnSrc;
+          app.modal.draft.customSourceOpen = false;
+          render();
+          return;
+        }
+
+        const mTxnToSrc = t.closest('[data-m-txn-tosrc]');
+        if (mTxnToSrc && app.modal?.type === 'txn') {
+          captureTxnModalDraft();
+          app.modal.draft.toSource = mTxnToSrc.dataset.mTxnTosrc;
+          app.modal.draft.customToSourceOpen = false;
+          render();
+          return;
+        }
+
+        // Spend mode, bucket, category, and payment source chips
+        const sMode = t.closest('[data-spend-mode]');
+        if (sMode) {
+          captureSpendDraft();
+          const mode = sMode.dataset.spendMode;
+          app.spend.mode = mode;
+          if (mode === 'transfer') {
+            app.spend.category = TRANSFER_CATEGORIES.includes(app.spend.category) ? app.spend.category : TRANSFER_CATEGORIES[0];
+            if (!app.spend.toSource || app.spend.toSource === app.spend.source) {
+              app.spend.toSource = app.spend.source === 'TnG eWallet' ? 'MAE' : 'TnG eWallet';
+            }
+          } else {
+            if (!['needs', 'wants', 'savings'].includes(app.spend.bucket)) app.spend.bucket = 'needs';
+            if (!CATEGORIES[app.spend.bucket].includes(app.spend.category)) {
+              app.spend.category = CATEGORIES[app.spend.bucket][0];
+            }
+          }
+          render();
+          return;
+        }
+
         const sBucket = t.closest('[data-spend-bucket]');
         if (sBucket) {
           captureSpendDraft();
           const b = sBucket.dataset.spendBucket;
+          app.spend.mode = 'expense';
           app.spend.bucket = b;
           app.spend.category = CATEGORIES[b][0];
           if (b === 'savings' && !app.spend.linkedVaultId && app.store.vaults[0]) {
@@ -2940,6 +4490,27 @@
           return;
         }
 
+        const sSrc = t.closest('[data-spend-src]');
+        if (sSrc) {
+          captureSpendDraft();
+          app.spend.source = sSrc.dataset.spendSrc;
+          app.spend.customSourceOpen = false;
+          if (app.spend.mode === 'transfer' && app.spend.toSource === app.spend.source) {
+            app.spend.toSource = app.spend.source === 'TnG eWallet' ? 'MAE' : 'TnG eWallet';
+          }
+          render();
+          return;
+        }
+
+        const sToSrc = t.closest('[data-spend-tosrc]');
+        if (sToSrc) {
+          captureSpendDraft();
+          app.spend.toSource = sToSrc.dataset.spendTosrc;
+          app.spend.customToSourceOpen = false;
+          render();
+          return;
+        }
+
         const tf = t.closest('[data-txn-filter]');
         if (tf) {
           captureSpendDraft();
@@ -2953,7 +4524,7 @@
           app.store.isDemoSeeded = false;
           await deleteTxnItem(app.store, delTxn.dataset.delTxn);
           render();
-          showToast('Expense deleted');
+          showToast('Transaction deleted');
           return;
         }
 
@@ -3016,6 +4587,27 @@
           return;
         }
 
+        if (f.id === 'modal-form-txn') {
+          captureTxnModalDraft();
+          const d = app.modal.draft;
+          const amt = Number(d.amount);
+          if (!amt || amt <= 0) {
+            showToast('Enter an amount above 0');
+            return;
+          }
+          if (d.type === 'transfer' && d.source === d.toSource) {
+            showToast('Choose different From and To accounts for a transfer');
+            return;
+          }
+          app.modal = null;
+          app.store.isDemoSeeded = false;
+          const saved = await saveTxnItem(app.store, d);
+          app.ym = saved.monthKey;
+          render();
+          showToast('Transaction updated');
+          return;
+        }
+
         if (f.id === 'form-spend') {
           captureSpendDraft();
           const amt = Number(app.spend.amount);
@@ -3023,21 +4615,32 @@
             showToast('Enter an amount above 0');
             return;
           }
+          const isTr = app.spend.mode === 'transfer';
+          if (isTr && app.spend.source === app.spend.toSource) {
+            showToast('Select different From and To accounts for transfer');
+            return;
+          }
           const dt = app.spend.date || calendarInfo(app.ym).defaultDate;
           app.store.isDemoSeeded = false;
           await saveTxnItem(app.store, {
+            type: isTr ? 'transfer' : 'expense',
             date: dt,
             amount: amt,
             category: app.spend.category,
-            bucket: app.spend.bucket,
+            bucket: isTr ? 'transfer' : app.spend.bucket,
+            source: app.spend.source || 'MAE',
+            toSource: isTr ? app.spend.toSource || 'TnG eWallet' : '',
             note: app.spend.note,
-            linkedVaultId: app.spend.bucket === 'savings' ? app.spend.linkedVaultId : '',
+            linkedVaultId: !isTr && app.spend.bucket === 'savings' ? app.spend.linkedVaultId : '',
           });
           app.spend.amount = '';
           app.spend.note = '';
+          app.spend.customSourceOpen = false;
+          app.spend.customToSourceOpen = false;
+          app.receiptText = '';
           app.ym = dt.slice(0, 7);
           render();
-          showToast('Expense logged');
+          showToast(isTr ? `Logged ${app.spend.source} → ${app.spend.toSource} transfer` : 'Expense logged');
           return;
         }
 
@@ -3047,18 +4650,13 @@
           const targetAmount = Math.max(0, Number(document.getElementById('m-v-target').value) || 0);
           const currentBalance = Math.max(0, Number(document.getElementById('m-v-bal').value) || 0);
           if (!name) return;
-          if (d.id) {
-            const ex = app.store.vaults.find((v) => v.id === d.id);
-            if (ex) {
-              ex.name = name;
-              ex.targetAmount = targetAmount;
-              ex.currentBalance = currentBalance;
-            }
-          } else {
-            app.store.vaults.push({ id: uid('vault'), name, targetAmount, currentBalance, createdAt: new Date().toISOString() });
-          }
+          await saveVaultItem(app.store, {
+            id: d.id,
+            name,
+            targetAmount,
+            currentBalance,
+          });
           app.modal = null;
-          await dbAdapter.save(app.store);
           render();
           showToast('Vault saved');
           return;
@@ -3068,9 +4666,18 @@
           const { vault, mode } = app.modal;
           const amt = Math.abs(Number(document.getElementById('m-vadj-amt').value) || 0);
           if (amt <= 0) return;
-          addLedger(app.store, vault.id, mode === 'withdraw' ? -amt : amt);
+          const allowOverdraft = Boolean(document.getElementById('m-vadj-allow-over')?.checked);
+          const res = await adjustVaultBalance(
+            app.store,
+            vault.id,
+            mode === 'withdraw' ? -amt : amt,
+            { allowOverdraft }
+          );
+          if (!res.ok) {
+            showToast(res.error || 'Cannot withdraw more than vault balance');
+            return;
+          }
           app.modal = null;
-          await dbAdapter.save(app.store);
           render();
           showToast(mode === 'withdraw' ? 'Withdrew from vault' : 'Deposited into vault');
           return;
@@ -3083,10 +4690,12 @@
           app.modal = null;
           app.store.isDemoSeeded = false;
           await saveTxnItem(app.store, {
+            type: 'expense',
             date: calendarInfo(app.ym).defaultDate,
             amount: amt,
             category: 'Month-End Surplus Sweep',
             bucket: 'savings',
+            source: 'MAE',
             note: 'Surplus swept from ' + ymLabel(app.ym),
             linkedVaultId: vaultId,
             isSweep: true,
@@ -3116,13 +4725,25 @@
       });
 
       root.addEventListener('change', async (e) => {
+        if (e.target.id === 'sel-txn-cat') {
+          captureSpendDraft();
+          app.txnCatFilter = e.target.value;
+          render();
+          return;
+        }
+        if (e.target.id === 'sel-txn-src') {
+          captureSpendDraft();
+          app.txnSrcFilter = e.target.value;
+          render();
+          return;
+        }
         if (e.target.id === 'file-restore') {
           const f = e.target.files?.[0];
           if (!f) return;
           try {
             const parsed = JSON.parse(await f.text());
             if (!parsed || !parsed.months) throw new Error('Invalid');
-            app.store = parsed;
+            app.store = normalizeStore(parsed);
             await dbAdapter.save(app.store);
             await ensureMonthReady(app.store, app.ym);
             render();
@@ -3136,35 +4757,194 @@
       });
     }
 
+    /* =========================================================================
+       6. Blob-Backed PWA Manifest & Inline/Blob Service Worker Registration
+       ========================================================================= */
+    function generatePwaIconDataUrl(size) {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+        const g = (v) => (v * size) / 180;
+
+        ctx.fillStyle = '#144536';
+        ctx.fillRect(0, 0, size, size);
+
+        // Rounded card clip
+        const x = g(33), y = g(40), w = g(114), h = g(100), r = g(18);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.fillStyle = '#F7F5F0';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#206C54';
+        ctx.fillRect(x, y, w, g(33));
+
+        ctx.fillStyle = '#16262A';
+        ctx.fillRect(g(49), g(92), g(48), g(7));
+        ctx.fillStyle = '#738286';
+        ctx.fillRect(g(49), g(112), g(33), g(5));
+
+        ctx.beginPath();
+        ctx.arc(g(124), g(104.5), g(11.5), 0, Math.PI * 2);
+        ctx.fillStyle = '#206C54';
+        ctx.fill();
+        ctx.restore();
+
+        return canvas.toDataURL('image/png');
+      } catch (_) {
+        return '';
+      }
+    }
+
+    const INLINE_SW_SOURCE = `
+      const CACHE_NAME = 'ringgit-ledger-inline-v3';
+      self.addEventListener('install', (event) => {
+        self.skipWaiting();
+        event.waitUntil(caches.open(CACHE_NAME));
+      });
+      self.addEventListener('activate', (event) => {
+        event.waitUntil(
+          caches.keys().then((keys) =>
+            Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+          ).then(() => self.clients.claim())
+        );
+      });
+      self.addEventListener('fetch', (event) => {
+        if (event.request.method !== 'GET') return;
+        event.respondWith(
+          fetch(event.request)
+            .then((res) => {
+              if (res && res.status === 200) {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));
+              }
+              return res;
+            })
+            .catch(() => caches.match(event.request))
+        );
+      });
+    `;
+
+    function setupPwaManifestAndServiceWorker() {
+      // 1. Blob-backed Web App Manifest (with resolved absolute start_url/scope & 192/512 PNG icons)
+      try {
+        const fallbackIcon = document.querySelector('link[rel="apple-touch-icon"]')?.href || '';
+        const icon192 = generatePwaIconDataUrl(192) || fallbackIcon;
+        const icon512 = generatePwaIconDataUrl(512) || fallbackIcon;
+        const cleanUrl = window.location.href.split('?')[0].split('#')[0];
+        const scopeUrl = new URL('./', cleanUrl).href;
+
+        const icons = [];
+        if (icon192) icons.push({ src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' });
+        if (icon512) {
+          icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' });
+          icons.push({ src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' });
+        }
+
+        const manifestObj = {
+          id: cleanUrl,
+          name: 'Ringgit Ledger — Salary & 50/30/20 Tracker',
+          short_name: 'Ringgit Ledger',
+          description: '100% private offline salary commitment allocator and 50/30/20 expense tracker.',
+          start_url: cleanUrl,
+          scope: scopeUrl,
+          display: 'standalone',
+          orientation: 'portrait-primary',
+          background_color: '#F5F2EB',
+          theme_color: '#1A5E4B',
+          icons,
+        };
+
+        const mLink = document.getElementById('pwa-manifest-link');
+        const isHostedPages = window.location.hostname.endsWith('.github.io');
+        if (mLink && !isHostedPages && typeof Blob !== 'undefined' && typeof URL !== 'undefined' && URL.createObjectURL) {
+          if (app.manifestBlobUrl) URL.revokeObjectURL(app.manifestBlobUrl);
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          app.manifestBlobUrl = URL.createObjectURL(blob);
+          mLink.href = app.manifestBlobUrl;
+        }
+      } catch (_) {}
+
+      // 2. Service Worker registration over HTTPS or localhost (hosted ./sw.js on GitHub Pages, inline/Blob fallback elsewhere)
+      const isSecureHost =
+        window.location.protocol === 'https:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+
+      if ('serviceWorker' in navigator && isSecureHost) {
+        if (window.location.hostname.endsWith('.github.io')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+          return;
+        }
+        try {
+          const appShellUrl = window.location.href.split('?')[0].split('#')[0];
+          const swCode = INLINE_SW_SOURCE + `\n/* shell: ${appShellUrl} */\n`;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swBlobUrl = URL.createObjectURL(swBlob);
+          app.swBlobUrl = swBlobUrl;
+
+          navigator.serviceWorker.register(swBlobUrl).catch(() => {
+            URL.revokeObjectURL(swBlobUrl);
+            app.swBlobUrl = null;
+            if ('caches' in window) {
+              caches
+                .open('ringgit-ledger-inline-v3')
+                .then((cache) =>
+                  cache.put(
+                    appShellUrl,
+                    new Response(document.documentElement.outerHTML, {
+                      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+                    })
+                  )
+                )
+                .catch(() => {});
+            }
+          });
+        } catch (_) {}
+      }
+    }
+
+    // Expose core deterministic API for automated verification & peer-review audit tests
+    window.RinggitLedgerCore = {
+      DEFAULT_SOURCES,
+      TRANSFER_CATEGORIES,
+      CATEGORIES,
+      createDefaultStore,
+      normalizeStore,
+      reconcileVaultLedgers,
+      normalizeSourceName,
+      getAllSources,
+      calculateSummary,
+      parseReceiptText,
+      buildCsvExport,
+      saveVaultItem,
+      deleteVaultItem,
+      adjustVaultBalance,
+      saveCommitmentItem,
+      deleteCommitmentItem,
+      saveTxnItem,
+      deleteTxnItem,
+      applyUrlQueryPrefill,
+      setupPwaManifestAndServiceWorker,
+      app,
+    };
+
     (async function start() {
       app.isStandalone =
         (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
         window.navigator.standalone === true;
 
-      // Keep hosted ./manifest.webmanifest on HTTP(S); fall back to data URI only on file://
-      if (location.protocol === 'file:') {
-        try {
-          const iconHref = document.querySelector('link[rel="apple-touch-icon"]')?.href || '';
-          const manifestObj = {
-            name: 'Ringgit Ledger — Salary & 50/30/20 Tracker',
-            short_name: 'Ringgit Ledger',
-            description: '100% private offline salary commitment allocator and 50/30/20 expense tracker.',
-            start_url: location.href.split('#')[0],
-            display: 'standalone',
-            background_color: '#F5F2EB',
-            theme_color: '#1A5E4B',
-            icons: iconHref
-              ? [{ src: iconHref, sizes: '180x180', type: 'image/png', purpose: 'any maskable' }]
-              : [],
-          };
-          const mLink = document.getElementById('pwa-manifest-link');
-          if (mLink) {
-            mLink.href =
-              'data:application/manifest+json;charset=utf-8,' +
-              encodeURIComponent(JSON.stringify(manifestObj));
-          }
-        } catch (_) {}
-      }
+      setupPwaManifestAndServiceWorker();
 
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
@@ -3179,17 +4959,14 @@
         showToast('Installed on Home Screen!');
       });
 
-      if (
-        'serviceWorker' in navigator &&
-        (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-      ) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      }
-
       app.store = await dbAdapter.load();
       await ensureMonthReady(app.store, app.ym);
+      const prefilled = await applyUrlQueryPrefill(window.location.search);
       bindInteractions();
       render();
+      if (prefilled) {
+        showToast('Pre-filled from URL shortcut — review & tap Save');
+      }
     })();
   </script>
 </body>
